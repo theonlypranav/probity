@@ -19,6 +19,7 @@ export interface Context {
   docs: DocReading[];
   others: VendorCase[];
   rules: Rule[];
+  hold?: VendorCase['hold'];
 }
 
 type Add = (severity: Finding['severity'], id: string, title: string, detail: string, extra?: Partial<Finding>) => void;
@@ -140,7 +141,7 @@ const extraRules: StageFn = (c, add) => {
 
 export const STAGES: { stage: Stage; run: StageFn }[] = [
   { stage: 'Receive', run: receive }, { stage: 'Read', run: read }, { stage: 'Complete', run: complete },
-  { stage: 'Cross-check', run: cross }, { stage: 'Bank and risk', run: (c, a) => { bank(c, a); extraRules(c, a); } },
+  { stage: 'Cross-check', run: cross }, { stage: 'Bank and risk', run: (c, a) => { bank(c, a); extraRules(c, a); if (c.hold) a('risk', 'held', c.hold.title, c.hold.detail, { why: 'Only Risk can clear this. A new document or a corrected form does not.' }); } },
 ];
 
 export function runStage(i: number, c: Context): Finding[] {
@@ -154,6 +155,9 @@ const HOLD = 'We have your documents. We are confirming one detail and will repl
 
 /** Finance can approve a judgement call by hand, but never an account held by someone else. */
 export const canApproveOnce = (f: Finding[]) => !f.some((x) => x.severity === 'risk' || x.severity === 'vendor' || x.id === 'other-holder' || x.id === 'system-error');
+
+/** Risk can clear its own hold, but not a check that still fails, such as a shared bank account. */
+export const canClear = (c: Pick<VendorCase, 'decision' | 'findings'>) => c.decision.owner === 'Risk' && !c.findings.some((f) => f.severity === 'risk' && f.id !== 'held');
 
 /** Findings in, one decision out. The most serious finding wins. */
 export function decide(findings: Finding[], human?: VendorCase['human'], form?: VendorForm): Decision {

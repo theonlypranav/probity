@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, BASE, where } from '@/lib/api';
-import { canApproveOnce, rupees } from '@/lib/engine';
+import { canApproveOnce, canClear, rupees } from '@/lib/engine';
 import { clean, panInGst } from '@/lib/ids';
 import { MOCKS, mockFile } from '@/lib/mock';
 import type { Change } from '@/lib/impact';
@@ -92,13 +92,15 @@ type CaseProps = { s: State; live: Live | null; c?: VendorCase; busy: boolean; o
 function Case({ s, live, c, busy, openDoc, attempt, reload, run, runSample }: CaseProps) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const form = (live || c)!.form, findings = (live || c)!.findings, docs = (live || c)!.docs, d = c?.decision;
+  const [reply, setReply] = useState(false), canReply = !!c && d?.status !== 'Rejected', showReply = canReply && (reply || d?.owner === 'Vendor');
+  const openReply = () => { setReply(true); setTimeout(() => { const el = document.getElementById('reply'); el?.scrollIntoView({ block: 'start' }); el?.querySelector('textarea')?.focus({ preventScroll: true }); }, 50); };
   const at = live ? STAGES.indexOf(live.working) : 6;
   const trouble = (st: string) => findings.some((f) => f.stage === st && !['pass', 'note'].includes(f.severity));
   const tail: { title: string; detail: string; color: string }[] = [];
   if (c && d) {
     const ruled = c.settledByRule && s.rules.find((r) => r.id === c.settledByRule);
     if (ruled) tail.push({ title: `Finance approved rule ${ruled.id}`, detail: ruled.text + '.', color: '#4b2bd6' });
-    if (c.human) tail.push({ title: { approve_once: 'Finance approved this vendor only', ask_vendor: 'Finance asked the vendor for more', to_risk: 'Finance sent this to Risk', reject: 'Risk confirmed fraud' }[c.human.kind], detail: c.human.kind === 'approve_once' ? 'No new rule was made.' : 'The message is drafted.', color: '#4b2bd6' });
+    if (c.human) tail.push({ title: { approve_once: 'Finance approved this vendor only', ask_vendor: 'Finance asked the vendor for more', to_risk: 'Finance sent this to Risk', reject: 'Risk confirmed fraud', clear: 'Risk cleared the concern' }[c.human.kind], detail: c.human.kind === 'clear' ? 'All the other checks still apply.' : c.human.kind === 'approve_once' ? 'No new rule was made.' : 'The message is drafted.', color: '#4b2bd6' });
     if (d.status === 'Approved') tail.push({ title: d.by.startsWith('Rule') ? `Approved under ${d.by.toLowerCase()}` : 'Approved', detail: 'Added to the vendor list.', color: DOT.pass });
     else if (d.status === 'Rejected') tail.push({ title: 'Rejected under rule 3', detail: 'The reply does not say what was found.', color: DOT.risk });
     else if (d.owner === 'Risk' && !c.human) tail.push({ title: 'Sent to Risk', detail: 'This can never be approved automatically.', color: DOT.risk });
@@ -106,18 +108,19 @@ function Case({ s, live, c, busy, openDoc, attempt, reload, run, runSample }: Ca
   }
   const sample = s.samples.find((x) => x.key === c?.sample);
   return <div className="wrap cols"><main>
-    <div className="row" style={{ gap: '4px 14px' }}><h2 className="big">{form.name}</h2><Pill s={live ? 'Checking' : d!.status} />{c && c.round > 1 && <span className="muted">Round {c.round}</span>}</div>
+    <div className="row" style={{ gap: '4px 14px' }}><h2 className="big">{form.name}</h2><Pill s={live ? 'Checking' : d!.status} />{c && c.round > 1 && <span className="muted">Round {c.round}</span>}{canReply && <button className="btn" style={{ marginLeft: 'auto' }} disabled={busy} onClick={openReply}>Add vendor reply</button>}</div>
     <p className="muted">{live ? 'Checking this vendor now.' : `${d!.reason.replace(/\.$/, '')}. ${d!.by}.`}</p>
     <ol className="stages">{STAGES.map((st, i) => { const stop = i < at && (st === 'Decide' ? !!d?.owner : trouble(st)), k = i > at ? '' : i === at ? 'now' : stop ? 'stop' : 'done'; return <li key={st} className={k}><b>{st}</b>{i > at ? 'Waiting' : i === at ? 'Working' : stop ? (st === 'Decide' ? `With ${d!.owner}` : 'Found a problem') : 'Done'}</li>; })}</ol>
     <ol>
+      {c?.updates?.map((u, i) => <li className="ev" key={u.at}><span><i className="dot" style={{ background: '#4b2bd6' }} /><i className="rail" /></span><div><h3>{u.was === 'Approved' ? 'The vendor sent an update' : 'The vendor replied'}{i === c.updates!.length - 1 ? '' : ' earlier'}</h3>{u.message && <p className="said">{u.message}</p>}<p className="small" style={{ color: 'var(--soft)' }}>{u.changed.length ? `Changed: ${u.changed.join(', ')}. All checks ran again.` : 'No details or documents changed.'} Before this: {u.was}, {u.wasReason[0].toLowerCase() + u.wasReason.slice(1)}.</p></div></li>)}
       {findings.map((f, i) => <li className="ev" key={f.id + i}><span><i className="dot" style={{ background: DOT[f.severity] }} /><i className="rail" /></span><div><h3>{f.title}</h3><p className="small" style={{ color: 'var(--soft)' }}>{f.detail}</p>
         {f.id === 'read' && docs.length > 0 && <div className="row" style={{ marginTop: 8 }}>{docs.map((x) => <button key={x.slot} className="file" disabled={!!live} onClick={() => openDoc(x.slot)}>{SLOT_LABEL[x.slot]}</button>)}</div>}
         {f.why && <button className="link small" aria-expanded={!!open[i]} onClick={() => setOpen({ ...open, [i]: !open[i] })}>{open[i] ? 'Hide reasoning' : 'See reasoning'}</button>}{open[i] && <p className="why">{f.why}</p>}</div></li>)}
       {tail.map((t) => <li className="ev" key={t.title}><span><i className="dot" style={{ background: t.color }} /><i className="rail" /></span><div><h3>{t.title}</h3><p className="small" style={{ color: 'var(--soft)' }}>{t.detail}</p></div></li>)}
     </ol>
     {c && d?.owner === 'Finance' && <Ask c={c} busy={busy} attempt={attempt} reload={reload} rules={s.rules} />}
-    {c && d?.owner === 'Risk' && <section className="card plain"><h3>Risk decides</h3><p>Ask the bank to confirm the account, using the message on this page. Reject only if fraud is confirmed.</p><div className="row"><button className="btn danger" disabled={busy} onClick={() => attempt(async () => { await post(`/api/cases/${c.id}`, { kind: 'reject' }); await reload(); })}>Fraud confirmed, reject</button></div></section>}
-    {c && d?.owner === 'Vendor' && <Resubmit c={c} busy={busy} run={run} hasFix={!!sample?.hasFix && c.round === 1} />}
+    {c && d?.owner === 'Risk' && <section className="card plain"><h3>Risk decides</h3><p>Ask the bank to confirm the account, using the message on this page. Reject only if fraud is confirmed.</p>{!canClear(c) && <p>This cannot be cleared while the check still fails. If the vendor sends something new, press Add vendor reply.</p>}<div className="row">{canClear(c) && <button className="btn main" disabled={busy} onClick={() => attempt(async () => { await post(`/api/cases/${c.id}`, { kind: 'clear' }); await reload(); })}>Confirmed safe, clear this</button>}<button className="btn danger" disabled={busy} onClick={() => attempt(async () => { await post(`/api/cases/${c.id}`, { kind: 'reject' }); await reload(); })}>Fraud confirmed, reject</button></div></section>}
+    {c && showReply && <Resubmit c={c} busy={busy} run={run} hasFix={!!sample?.hasFix && c.round === 1 && d?.owner === 'Vendor'} />}
     {c?.settledByRule && d?.status === 'Approved' && <section className="card good"><h3>Rule {c.settledByRule} is live. Test it on similar vendors.</h3><div className="row">{s.samples.filter((x) => ['ravi', 'kiran'].includes(x.key) && x.key !== c.sample).map((x) => <button key={x.key} className="btn" disabled={busy} onClick={() => runSample(x.key)}>{x.name}: {x.hint[0].toLowerCase() + x.hint.slice(1)}</button>)}</div></section>}
   </main><aside>
     <div><h3>Details</h3><dl className="kv" style={{ marginTop: 8 }}>{[['Type', TYPE_LABEL[form.type]], ['Country', COUNTRY_LABEL[form.country]], ['PAN', form.pan || 'Not given'], ['Tax ID', form.taxId || 'Not given'], ['Account', form.account ? `Ends in ${clean(form.account).slice(-4)}` : 'Not given'], ['Account holder', docs.find((x) => x.slot === 'bank')?.fields.holder || 'Not read'], ['Yearly spend', rupees(form.spend)]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div>
@@ -166,11 +169,11 @@ const pack = (el: HTMLFormElement) => { const out = new FormData(), form: Record
 
 function Resubmit({ c, busy, run, hasFix }: { c: VendorCase; busy: boolean; run: CaseProps['run']; hasFix: boolean }) {
   const url = `/api/cases/${c.id}/resubmit`;
-  const fixMock = c.round === 1 && c.form.name === 'Coastal Marine Tools' ? async () => { const fd = new FormData(); fd.set('form', '{}'); fd.set('bank', await mockFile('5-wrong-document', 'corrected-cheque')); await run(url, { body: fd }); } : null;
-  return <section className="card plain"><h3>When the vendor replies</h3><p>Add only what they sent. This case continues, and the other documents are kept.</p>
+  const fixMock = c.round === 1 && c.decision.owner === 'Vendor' && c.form.name === 'Coastal Marine Tools' ? async () => { const fd = new FormData(); fd.set('form', '{}'); fd.set('bank', await mockFile('5-wrong-document', 'corrected-cheque')); await run(url, { body: fd }); } : null;
+  return <section className="card plain" id="reply"><h3>Vendor reply</h3><p>Add only what they sent. This case continues, and everything else is kept.{c.decision.status === 'Approved' && ' New bank details on an approved vendor go to Risk first.'}{c.decision.owner === 'Risk' && ' Risk still has to clear its concern.'}</p>
     {hasFix && <div><button className="btn main" disabled={busy} onClick={() => run(url, { headers: { 'content-type': 'application/json' }, body: '{}' })}>Use the sample correction</button></div>}
     {fixMock && <div><button className="btn main" disabled={busy} onClick={fixMock}>Use the mock corrected cheque</button></div>}
-    <form style={{ display: 'flex', flexDirection: 'column', gap: 14 }} onSubmit={(e) => { e.preventDefault(); run(url, { body: pack(e.currentTarget) }); }}><Files /><details><summary>Correct the form details</summary><div style={{ marginTop: 12 }}><Fields f={c.form} /></div></details><div><button className="btn" disabled={busy}>Continue this case</button></div></form></section>;
+    <form style={{ display: 'flex', flexDirection: 'column', gap: 14 }} onSubmit={(e) => { e.preventDefault(); const el = e.currentTarget, fd = pack(el); fd.set('message', (el.elements.namedItem('message') as HTMLTextAreaElement).value); run(url, { body: fd }); }}><label className="f">What they said (optional)<textarea name="message" rows={3} maxLength={1000} placeholder="Example: we moved our account to a new branch, so the IFSC has changed" /></label><Files /><details><summary>Correct the form details</summary><div style={{ marginTop: 12 }}><Fields f={c.form} /></div></details><div><button className="btn" disabled={busy}>Save and check again</button></div></form></section>;
 }
 
 type Sheet = 'form' | Slot;

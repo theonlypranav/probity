@@ -8,7 +8,7 @@ export type RunEvent = { t: 'start'; id: string; form: VendorForm } | { t: 'work
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const PACE = Number(process.env.PACE_MS ?? 450); // each stage stays visible at least this long
 
-export interface RunInput { id: string; form: VendorForm; uploads: Upload[]; keep?: DocReading[]; sample?: string; round?: number; createdAt?: string }
+export interface RunInput { id: string; form: VendorForm; uploads: Upload[]; keep?: DocReading[]; sample?: string; round?: number; createdAt?: string; hold?: VendorCase['hold']; updates?: VendorCase['updates'] }
 
 /** Runs one vendor through every stage, telling the screen what happened as it happens. */
 export async function* runVendor(i: RunInput): AsyncGenerator<RunEvent> {
@@ -16,7 +16,7 @@ export async function* runVendor(i: RunInput): AsyncGenerator<RunEvent> {
   yield { t: 'start', id: i.id, form: i.form };
   const findings: Finding[] = [];
   let docs: DocReading[] = [...(i.keep || []), ...i.uploads.map((u): DocReading => ({ slot: u.slot, fileName: u.fileName, fileUrl: u.url, kind: 'unknown', readable: false, reader: 'none', fields: {} }))];
-  const base = () => ({ id: i.id, sample: i.sample, form: i.form, docs, round: i.round || 1, createdAt, updatedAt: now() });
+  const base = () => ({ id: i.id, sample: i.sample, form: i.form, docs, round: i.round || 1, hold: i.hold, updates: i.updates, createdAt, updatedAt: now() });
   try {
     if (i.sample && !i.round) for (const c of await listCases()) if (c.sample === i.sample) await deleteCase(c.id);
     for (const u of i.uploads) if (!u.url) { await saveFile(`${i.id}/${u.slot}`, { mime: u.mime, b64: toBase64(u.bytes) }); docs = docs.map((d) => (d.slot === u.slot && !d.fileUrl ? { ...d, fileUrl: `/api/files/${i.id}/${u.slot}?v=${i.round || 1}` } : d)); }
@@ -25,7 +25,7 @@ export async function* runVendor(i: RunInput): AsyncGenerator<RunEvent> {
       const started = Date.now(), { stage } = STAGES[n];
       yield { t: 'working', stage };
       if (stage === 'Read') docs = [...(i.keep || []), ...(await Promise.all(i.uploads.map(async (u) => ({ ...(await readDocument(u.slot, u.fileName, u.mime, u.bytes)), fileUrl: docs.find((d) => d.slot === u.slot)?.fileUrl }))))];
-      const out = runStage(n, { id: i.id, form: i.form, docs, others, rules });
+      const out = runStage(n, { id: i.id, form: i.form, docs, others, rules, hold: i.hold });
       findings.push(...out);
       await wait(Math.max(0, PACE - (Date.now() - started)));
       yield { t: 'stage', stage, findings: out, docs: stage === 'Read' ? docs : undefined };

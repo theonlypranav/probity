@@ -1,6 +1,7 @@
+import { SLOT_LABEL } from './types';
 /** Every request the screens can make. The server routes and the browser-only build both use these. */
 import results from '@/data/test-results.json';
-import { canApproveOnce, evaluate } from './engine';
+import { canApproveOnce, canClear, evaluate } from './engine';
 import { hasGemini } from './gemini';
 import { impact } from './impact';
 import { instruct, validRule, type DraftRule } from './instruct';
@@ -47,21 +48,24 @@ export async function postAction(req: Request, id: string) {
   const c = await getCase(id), kind = (await req.json()).kind as HumanAction['kind'];
   if (!c) return bad('That vendor does not exist.', 404);
   const finance = c.decision.owner === 'Finance';
-  const allowed = kind === 'reject' ? c.decision.owner === 'Risk' : kind === 'approve_once' ? finance && canApproveOnce(c.findings) : ['ask_vendor', 'to_risk'].includes(kind) && finance;
+  const allowed = kind === 'clear' ? canClear(c) : kind === 'reject' ? c.decision.owner === 'Risk' : kind === 'approve_once' ? finance && canApproveOnce(c.findings) : ['ask_vendor', 'to_risk'].includes(kind) && finance;
   if (!allowed) return bad('That is not allowed for this vendor.', 409);
-  const human: HumanAction = { kind, by: kind === 'reject' ? 'Risk' : 'Finance', at: new Date().toISOString() };
+  const human: HumanAction = { kind, by: kind === 'reject' || kind === 'clear' ? 'Risk' : 'Finance', at: new Date().toISOString() };
   const [others, rules] = await Promise.all([listCases(), listRules()]);
-  const next = { ...c, human, ...evaluate({ id: c.id, form: c.form, docs: c.docs, others, rules }, human), updatedAt: human.at };
+  const hold = kind === 'clear' ? undefined : c.hold;
+  const next = { ...c, human, hold, ...evaluate({ id: c.id, form: c.form, docs: c.docs, others, rules, hold }, human), updatedAt: human.at };
   await saveCase(next);
   return Response.json(next);
 }
 
-/** The vendor sends what was missing and the same case continues. Files already read are kept. */
+const FIELD: Record<string, string> = { name: 'vendor name', type: 'business type', country: 'country', city: 'city', pan: 'PAN', taxId: 'GST number or tax ID', account: 'bank account number', ifsc: 'IFSC', spend: 'yearly spend' };
+
+/** The vendor replies: a message, corrected details, new documents, or any mix. The same case continues. */
 export async function postResubmit(req: Request, id: string) {
   const c = await getCase(id);
   if (!c) return bad('That vendor does not exist.', 404);
-  if (c.decision.owner !== 'Vendor') return bad('This vendor is not waiting for documents.', 409);
-  let form = c.form, uploads;
+  if (c.decision.status === 'Rejected') return bad('This vendor was rejected, so the case is closed.', 409);
+  let form = c.form, uploads, message = '';
   if (isJson(req)) {
     const s = getSample(c.sample);
     if (!s?.fix) return bad('There is no sample correction for this vendor.');
@@ -71,9 +75,25 @@ export async function postResubmit(req: Request, id: string) {
     const f = formFrom({ ...c.form, ...(raw as object) }), u = await uploadsFrom(fd);
     if (typeof f === 'string') return bad(f);
     if (typeof u === 'string') return bad(u);
-    form = f; uploads = u;
+    form = f; uploads = u; message = String(fd.get('message') || '').trim().slice(0, 1000);
   }
-  return streamRun({ id: c.id, sample: c.sample, form, uploads, keep: c.docs.filter((d) => !uploads.some((u) => u.slot === d.slot)), round: c.round + 1, createdAt: c.createdAt });
+  const edited = (Object.keys(FIELD) as (keyof typeof form)[]).filter((k) => String(form[k] ?? '').trim() !== String(c.form[k] ?? '').trim());
+  const changed = [...edited.map((k) => FIELD[k]), ...uploads.map((u) => SLOT_LABEL[u.slot])];
+  if (!changed.length && !message) return bad('Add the message, a document or a corrected detail first.');
+  const at = new Date().toISOString(), updates = [...(c.updates || []), { at, message: message || undefined, changed, was: c.decision.status, wasReason: c.decision.reason }];
+
+  if (!changed.length) {
+    // Words alone change no check. If Finance had asked for an explanation, the case goes back to Finance to read it.
+    const human = c.human?.kind === 'ask_vendor' ? undefined : c.human;
+    const [others, rules] = await Promise.all([listCases(), listRules()]);
+    const next = { ...c, human, updates, ...evaluate({ id: c.id, form: c.form, docs: c.docs, others, rules, hold: c.hold }, human), updatedAt: at };
+    await saveCase(next);
+    return new Response(JSON.stringify({ t: 'done', case: next }) + '\n', { headers: { 'content-type': 'application/x-ndjson; charset=utf-8' } });
+  }
+  // A vendor cannot clear a Risk concern, or swap an approved bank account, just by sending something new.
+  const approvedBefore = updates.some((u) => u.was === 'Approved'), bankChanged = edited.some((k) => k === 'account' || k === 'ifsc') || uploads.some((u) => u.slot === 'bank');
+  const hold = c.hold || (c.decision.owner === 'Risk' ? { title: 'Risk has not cleared the earlier concern', detail: `It was: ${c.decision.reason}.` } : approvedBefore && bankChanged ? { title: 'The bank details changed after approval', detail: 'Risk must confirm this by calling the vendor on a number already on file.' } : undefined);
+  return streamRun({ id: c.id, sample: c.sample, form, uploads, keep: c.docs.filter((d) => !uploads.some((u) => u.slot === d.slot)), round: c.round + 1, createdAt: c.createdAt, hold, updates });
 }
 
 export async function getUpload(id: string, slot: string) {
@@ -102,7 +122,7 @@ export async function postRule(req: Request) {
   for (const ch of changes) {
     const c = cases.find((x) => x.id === ch.id)!;
     if (c.decision.status === 'Approved' || c.decision.status === 'Rejected') continue;
-    await saveCase({ ...c, ...evaluate({ id: c.id, form: c.form, docs: c.docs, others: cases, rules: [...rules, rule] }, c.human), settledByRule: rule.id, updatedAt: now });
+    await saveCase({ ...c, ...evaluate({ id: c.id, form: c.form, docs: c.docs, others: cases, rules: [...rules, rule], hold: c.hold }, c.human), settledByRule: rule.id, updatedAt: now });
   }
   return Response.json({ rule });
 }

@@ -81,10 +81,13 @@ export interface Decision {
 }
 
 export interface HumanAction {
-  kind: 'approve_once' | 'ask_vendor' | 'to_risk' | 'reject';
+  kind: 'approve_once' | 'ask_vendor' | 'to_risk' | 'reject' | 'clear';
   by: 'Finance' | 'Risk';
   at: string;
 }
+
+export interface Hold { title: string; detail: string }
+export interface VendorUpdate { at: string; message?: string; changed: string[]; was: Status; wasReason: string }
 
 export interface VendorCase {
   id: string;
@@ -97,6 +100,10 @@ export interface VendorCase {
   /** The rule Finance approved while this case was waiting. */
   settledByRule?: number;
   round: number;
+  /** A concern Risk has not cleared. New documents alone never remove it. */
+  hold?: Hold;
+  /** What the vendor sent later, oldest first. */
+  updates?: VendorUpdate[];
   createdAt: string;
   updatedAt: string;
 }

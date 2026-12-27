@@ -26,6 +26,8 @@ When no rule covers a case, Finance answers in plain English, sees which vendors
 2. **A bank account shared with a vendor that is still pending** goes to Risk. Checking only approved vendors would miss it.
 3. **A sole proprietor's personal bank account** has no rule, so it stops, asks, and learns. A similar vendor then passes, and one with an account in someone else's name still stops.
 
+4. **The vendor replies later.** Press **Add vendor reply** on any case that is not rejected, and add a message, a corrected detail or a new document. The same case continues and every check runs again. A new document cannot clear a Risk concern, and new bank details on an approved vendor go to Risk first, because that is a common payment fraud.
+
 ## Try it
 To watch it run by itself, press **Walk me through**. It takes about a minute.
 
@@ -66,7 +68,7 @@ Open http://localhost:3000. With no key it reads PDFs that contain text. Put `GE
 Then push the contents of `out/` to the `gh-pages` branch.
 
 ## Tests
-    npm test          # 25 tests, using the real sample PDFs
+    npm test          # 31 tests, using the real sample PDFs
     npm run stress    # 300 broken and 100 good vendors
 
 Latest result: 0 of 300 broken vendors approved, 90 of 100 good vendors approved without help. The ten it stopped had shortened names. This tests the rules, not how well AI reads a scan, and the test was written alongside the rules.

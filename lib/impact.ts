@@ -6,7 +6,7 @@ export interface Change { id: string; name: string; from: Status; to: Status }
 export function impact(cases: VendorCase[], rules: Rule[], draft: DraftRule): Change[] {
   const next = [...rules, { ...draft, id: 9999, approvedBy: '', approvedAt: '', version: 1 }];
   return cases.flatMap((c) => {
-    const to = evaluate({ id: c.id, form: c.form, docs: c.docs, others: cases, rules: next }, c.human).decision.status;
+    const to = evaluate({ id: c.id, form: c.form, docs: c.docs, others: cases, rules: next, hold: c.hold }, c.human).decision.status;
     return to !== c.decision.status ? [{ id: c.id, name: c.form.name, from: c.decision.status, to }] : [];
   });
 }
