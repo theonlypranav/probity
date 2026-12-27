@@ -5,7 +5,7 @@ import { canApproveOnce, rupees } from '@/lib/engine';
 import { clean, panInGst } from '@/lib/ids';
 import { MOCKS, mockFile } from '@/lib/mock';
 import type { Change } from '@/lib/impact';
-import type { DraftRule } from '@/lib/instruct';
+import { RECOMMENDED, type DraftRule } from '@/lib/instruct';
 import { Tour } from './tour';
 import { sameName, samePerson } from '@/lib/names';
 import { COUNTRY_LABEL, SLOT_LABEL, TYPE_LABEL } from '@/lib/types';
@@ -148,7 +148,7 @@ function Ask({ c, busy, attempt, reload }: { c: VendorCase; busy: boolean; attem
   const opts = [personal && ['rule', 'Approve when the names match, and make it a rule.', 'Recommended.'], main.id === 'other-holder' && ['ask_vendor', "Ask for an account in the owner's or business's name.", 'Recommended.'], canApproveOnce(c.findings) && ['approve_once', 'Approve this vendor only.', 'No new rule.'], main.id !== 'other-holder' && ['ask_vendor', personal ? 'Ask for a business account.' : 'Ask the vendor to explain.', 'Drafts a message.'], ['to_risk', 'Send this to Risk.', ''], personal && ['own', 'Give my own instruction.', '']].filter(Boolean) as string[][];
   const [pick, setPick] = useState(opts[0][0]), [mode, setMode] = useState('');
   return <section className="card ask"><h3>{personal ? 'How should I handle personal accounts for sole proprietors?' : `${main.title}. What should I do?`}</h3>
-    {mode ? <><Instruct start={mode === 'rule' ? 'Approve sole proprietors with a personal account when the names match.' : undefined} busy={busy} attempt={attempt} reload={reload} cancel={() => setMode('')} />{mode === 'own' && <button className="link" onClick={() => setMode('')}>Back to the choices</button>}</>
+    {mode ? <><Instruct start={mode === 'rule' ? RECOMMENDED : undefined} busy={busy} attempt={attempt} reload={reload} cancel={() => setMode('')} />{mode === 'own' && <button className="link" onClick={() => setMode('')}>Back to the choices</button>}</>
       : <><div>{opts.map(([k, a, b]) => <label className="opt" key={k}><input type="radio" name="choice" checked={pick === k} onChange={() => setPick(k)} /><span><strong>{a}</strong> {b}</span></label>)}</div><div className="row"><button className="btn main" data-tour="confirm" disabled={busy} onClick={() => (pick === 'rule' || pick === 'own' ? setMode(pick) : attempt(async () => { await post(`/api/cases/${c.id}`, { kind: pick }); await reload(); }))}>Confirm</button></div></>}
   </section>;
 }

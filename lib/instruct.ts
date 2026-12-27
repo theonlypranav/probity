@@ -85,17 +85,30 @@ export function checkDraft(d: RuleDraft, limitAnswer?: string): InstructResult {
   return { kind: 'rule', by: 'parser', rule: { action: 'approve', when: { vendorType: 'sole', accountType: 'personal' }, onlyIf: { namesMatch: true, ...(limit ? { spendBelow: limit } : {}) }, text: `Approve a sole proprietor's personal account when the PAN, GST and account names match${limit ? ` and yearly spend is under ${rupees(limit)}` : ''}` } };
 }
 
+/** The rule suggested on a stopped case. */
+export const RECOMMENDED = 'Approve sole proprietors with a personal account when the names match.';
+
+/** AI replies vary from run to run. What the person plainly wrote wins, and checkDraft still applies every limit. */
+function merge(ai: RuleDraft, own: RuleDraft): RuleDraft {
+  const action = ai.action === 'unclear' ? own.action : ai.action, clear = own.action === 'approve' && !!own.personalAccount && !!own.namesMatch;
+  return {
+    action, vendorType: ai.vendorType ?? own.vendorType, personalAccount: ai.personalAccount || own.personalAccount, namesMatch: ai.namesMatch || own.namesMatch,
+    spendAbove: own.spendAbove ?? ai.spendAbove, spendBelow: own.spendBelow ?? ai.spendBelow,
+    skipsChecks: action === 'approve' && (own.skipsChecks || (!!ai.skipsChecks && !clear)),
+  };
+}
+
 export async function instruct(text: string, answers: { limit?: string; names?: boolean } = {}): Promise<InstructResult> {
   if (remote.ai) {
     try { const r = await fetch('/api/ai/instruct', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, answers }) }); if (r.ok) return await r.json(); } catch { /* use the parser */ }
   }
   const own = parseInstruction(text);
   let d = own, by: 'gemini' | 'parser' = 'parser';
-  if (hasGemini()) {
-    try { d = await geminiJson<RuleDraft>([{ text: PROMPT + JSON.stringify(text.slice(0, 500)) }], SCHEMA); by = 'gemini';
-      // An amount found in the person's own words wins over the AI's, which sometimes drops it.
-      d.spendAbove = own.spendAbove ?? d.spendAbove; d.spendBelow = own.spendBelow ?? d.spendBelow;
-      d.skipsChecks = d.skipsChecks || (own.skipsChecks && d.action === 'approve'); } catch { /* the parser's draft stands */ }
+  // The app's own suggested rule is already clear, so it does not need AI to read it.
+  if (hasGemini() && text !== RECOMMENDED) {
+    try {
+      d = merge(await geminiJson<RuleDraft>([{ text: PROMPT + JSON.stringify(text.slice(0, 500)) }], SCHEMA), own); by = 'gemini';
+    } catch { /* the parser's draft stands */ }
   }
   if (answers.names) d.namesMatch = true;
   const r = checkDraft(d, answers.limit);
