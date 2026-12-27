@@ -2,7 +2,7 @@
 
 **Checks that a new vendor is who they say they are, before anyone pays them.**
 
-**[Open the live demo](https://theonlypranav.github.io/probity/)** · [Download test documents](https://theonlypranav.github.io/probity/packs/probity-test-documents.zip) · [Process map and assumptions](docs/process-map.md)
+**[Open the live demo, with Gemini](https://probity-dusky.vercel.app)** · [Browser-only copy, no AI](https://theonlypranav.github.io/probity/) · [Download test documents](https://probity-dusky.vercel.app/packs/probity-test-documents.zip) · [Process map and assumptions](docs/process-map.md)
 
 Built for Zamp's AI Solutions Analyst case study, problem PS-2: vendor onboarding, from submission to approval.
 
@@ -62,7 +62,7 @@ Open http://localhost:3000. With no key it reads PDFs that contain text. Put `GE
 Then push the contents of `out/` to the `gh-pages` branch.
 
 ## Tests
-    npm test          # 21 tests, using the real sample PDFs
+    npm test          # 24 tests, using the real sample PDFs
     npm run stress    # 300 broken and 100 good vendors
 
 Latest result: 0 of 300 broken vendors approved, 90 of 100 good vendors approved without help. The ten it stopped had shortened names. This tests the rules, not how well AI reads a scan, and the test was written alongside the rules.

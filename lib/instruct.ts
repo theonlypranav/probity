@@ -92,10 +92,15 @@ export async function instruct(text: string, answers: { limit?: string; names?: 
   const own = parseInstruction(text);
   let d = own, by: 'gemini' | 'parser' = 'parser';
   if (hasGemini()) {
-    try { d = await geminiJson<RuleDraft>([{ text: PROMPT + JSON.stringify(text.slice(0, 500)) }], SCHEMA); by = 'gemini'; d.skipsChecks = d.skipsChecks || (own.skipsChecks && d.action === 'approve'); } catch { /* the parser's draft stands */ }
+    try { d = await geminiJson<RuleDraft>([{ text: PROMPT + JSON.stringify(text.slice(0, 500)) }], SCHEMA); by = 'gemini';
+      // An amount found in the person's own words wins over the AI's, which sometimes drops it.
+      d.spendAbove = own.spendAbove ?? d.spendAbove; d.spendBelow = own.spendBelow ?? d.spendBelow;
+      d.skipsChecks = d.skipsChecks || (own.skipsChecks && d.action === 'approve'); } catch { /* the parser's draft stands */ }
   }
   if (answers.names) d.namesMatch = true;
   const r = checkDraft(d, answers.limit);
+  // Never show a rule that quietly leaves out an amount the person gave.
+  if (r.kind === 'rule' && money(text) && !r.rule.when.spendAbove && !r.rule.onlyIf.spendBelow) return { kind: 'refused', message: 'I could not use that amount. To stop vendors, say spend "over" an amount. To approve them, say spend "under" an amount.' };
   return r.kind === 'rule' ? { ...r, by } : r;
 }
 
