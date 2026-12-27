@@ -1,0 +1,16 @@
+From: accounts@blueheron.example
+Subject: Re: vendor onboarding
+
+Hi,
+
+Sorry for the delay. We are Blue Heron Textiles Pvt Ltd, a private company based in Surat, India.
+I have put whatever I could find in this folder: a photo of the PAN card, our GST scan and a cheque copy.
+There is a brochure in there too, in case your team wants to see the fabrics.
+
+Let me know if you need anything else.
+
+Regards,
+Accounts team
+Blue Heron Textiles
+
+(Made-up company, for testing Probity.)

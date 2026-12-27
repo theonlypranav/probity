@@ -4,9 +4,12 @@ import { api, BASE, where } from '@/lib/api';
 import { canApproveOnce, canClear, rupees } from '@/lib/engine';
 import { clean, panInGst, validCin } from '@/lib/ids';
 import { MOCKS, mockFile } from '@/lib/mock';
+import type { Gathered } from '@/lib/gather';
 import type { Change } from '@/lib/impact';
 import { RECOMMENDED, type DraftRule } from '@/lib/instruct';
 import { smooth } from '@/lib/smooth';
+import { toCsv } from '@/lib/csv';
+import { Gather } from './gather';
 import { Home } from './home';
 import { Tour } from './tour';
 import { sameName, samePerson } from '@/lib/names';
@@ -85,9 +88,11 @@ export default function Page() {
   </>;
 }
 
+const download = (name: string, text: string) => { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' })); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
+
 function List({ s, filter, pick, open }: { s: State; filter: Status | 'All'; pick: (f: Status | 'All') => void; open: (id: string) => void }) {
   const rows = s.cases.filter((c) => filter === 'All' || c.decision.status === filter), n = (f: (c: VendorCase) => boolean) => s.cases.filter(f).length;
-  return <main className="wrap"><h2 className="big">Dashboard</h2>
+  return <main className="wrap"><div className="row" style={{ justifyContent: 'space-between' }}><h2 className="big">Dashboard</h2><button className="btn" disabled={!rows.length} onClick={() => download(`probity-${filter === 'All' ? 'vendors' : filter.toLowerCase().replace(/ /g, '-')}.csv`, toCsv(rows))}>Export CSV</button></div>
     <div className="tiles" role="group" aria-label="Show vendors by status">{(['All', ...FILTERS] as const).map((k) => <button key={k} className="tile" aria-pressed={filter === k} onClick={() => pick(k)}><span>{k !== 'All' && <i className="dot" style={{ background: TILE[k] }} />}{k === 'All' ? 'All vendors' : k}</span><b>{k === 'All' ? s.cases.length : n((c) => c.decision.status === k)}</b></button>)}</div>
     <div className="tbl"><table className="wide"><thead><tr><th style={{ width: '24%' }}>Vendor</th><th style={{ width: '16%' }}>Status</th><th>Reason</th><th style={{ width: '17%' }}>Decided by</th><th style={{ width: '13%' }}>Checked</th></tr></thead><tbody>
       {rows.map((c) => <tr key={c.id}><th scope="row"><button className="link" data-row={c.id} onClick={() => open(c.id)}>{c.form.name}</button></th><td><span className="pill" style={{ background: PILL[c.decision.status][0], color: PILL[c.decision.status][1] }}>{c.decision.status}</span></td><td>{c.decision.reason}</td><td>{c.decision.by}</td><td className="muted">{new Date(c.updatedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td></tr>)}
@@ -171,7 +176,7 @@ function Fields({ f }: { f?: VendorForm }) {
     <label className="f">Business type<select name="type" defaultValue={f?.type || 'private'}>{Object.entries(TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
     <label className="f">Country<select name="country" defaultValue={f?.country || 'IN'}>{Object.entries(COUNTRY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
     <label className="f">City<input name="city" defaultValue={f?.city} /></label><label className="f">PAN<input name="pan" defaultValue={f?.pan} /></label><label className="f">GST number or tax ID<input name="taxId" defaultValue={f?.taxId} /></label>
-    <label className="f">Bank account number<input name="account" defaultValue={f?.account} inputMode="numeric" /></label><label className="f">IFSC<input name="ifsc" defaultValue={f?.ifsc} /></label><label className="f">Yearly spend (₹)<input name="spend" defaultValue={f?.spend} inputMode="numeric" /></label></div>;
+    <label className="f">Bank account number<input name="account" defaultValue={f?.account} inputMode="numeric" /></label><label className="f">IFSC<input name="ifsc" defaultValue={f?.ifsc} /></label><label className="f">Yearly spend (₹)<input name="spend" defaultValue={f?.spend || ''} inputMode="numeric" /></label></div>;
 }
 /** Splits a form into its typed details and its files. File inputs are named doc-pan, doc-gst and doc-bank. */
 const pack = (el: HTMLFormElement) => { const out = new FormData(), form: Record<string, string> = {}; for (const [k, v] of new FormData(el)) { if (typeof v === 'string') form[k] = v; else if (v.size) out.set(k.replace('doc-', ''), v); } out.set('form', JSON.stringify(form)); return out; };
@@ -199,7 +204,7 @@ function Preview({ files, at, setAt }: { files: Partial<Record<Sheet, File>>; at
 }
 
 function New({ s, busy, run, runSample, mock }: { s: State; busy: boolean; run: CaseProps['run']; runSample: (k: string) => Promise<void>; mock?: string }) {
-  const [form, setForm] = useState<VendorForm | undefined>(), [note, setNote] = useState(''), [n, setN] = useState(0), [files, setFiles] = useState<Partial<Record<Sheet, File>>>({}), [at, setAt] = useState<Sheet>('form'), [which, setWhich] = useState(mock || MOCKS[0].key), [filling, setFilling] = useState(false);
+  const [form, setForm] = useState<VendorForm | undefined>(), [note, setNote] = useState(''), [n, setN] = useState(0), [files, setFiles] = useState<Partial<Record<Sheet, File>>>({}), [at, setAt] = useState<Sheet>('form'), [which, setWhich] = useState(mock || MOCKS[0].key), [filling, setFilling] = useState(false), [way, setWay] = useState<'mock' | 'folder'>('mock');
   const el = useRef<HTMLFormElement>(null), began = useRef(false);
   const add = (k: Sheet, f?: File) => { setFiles((x) => ({ ...x, [k]: f })); if (f) setAt(k); };
   const fill = async (f?: File, done = 'Details filled in. Check them, then add the documents.') => {
@@ -217,11 +222,18 @@ function New({ s, busy, run, runSample, mock }: { s: State; busy: boolean; run: 
       await fill(reg, 'Mock details and documents added. Press Check this vendor.'); setFiles({ form: reg, pan, gst, bank, inc }); setAt('form');
     } catch (e) { setNote((e as Error).message); } finally { setFilling(false); }
   };
+  const gathered = (g: Gathered, all: Map<string, File>) => {
+    const f = (k: Slot) => (g.docs[k] ? all.get(g.docs[k]!) : undefined), reg = [...all.values()].find((x) => x.name === g.from.name && x.type === 'application/pdf');
+    put('reg'); for (const k of SLOTS) put(`doc-${k}`, f(k));
+    setForm(g.form); setN((x) => x + 1); setNote(''); setFiles({ form: reg && !SLOTS.some((k) => f(k) === reg) ? reg : undefined, pan: f('pan'), gst: f('gst'), bank: f('bank'), inc: f('inc') }); setAt(SLOTS.find((k) => f(k)) || 'form');
+  };
   useEffect(() => { if (mock && !began.current) { began.current = true; fillMock(mock); } }); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div className="wrap"><h2 className="big">Check a vendor</h2><p className="muted" style={{ marginTop: 4 }}>Fill mock info, or upload your own made-up documents. <a href={`${BASE}/packs/probity-test-documents.zip`} download>Download the test documents</a></p>
+  return <div className="wrap"><h2 className="big">Check a vendor</h2><p className="muted" style={{ marginTop: 4 }}>Fill mock info, gather a messy folder, or upload your own made-up documents. <a href={`${BASE}/packs/probity-test-documents.zip`} download>Download the test documents</a></p>
     <div className="split"><main>
       <form ref={el} className="stack" onSubmit={(e) => { e.preventDefault(); const fd = pack(e.currentTarget); fd.delete('reg'); run('/api/run', { body: fd }); }}>
-        <section className="card plain mock"><label className="f">Mock vendor<select value={which} onChange={(e) => setWhich(e.target.value)}>{MOCKS.map((m) => <option key={m.key} value={m.key}>{m.name}: {m.hint}</option>)}</select></label><button type="button" className="btn" disabled={busy || filling} onClick={() => fillMock(which)}>{filling ? 'Filling…' : 'Fill mock info'}</button></section>
+        <div className="seg" role="group" aria-label="How to start"><button type="button" aria-pressed={way === 'mock'} onClick={() => setWay('mock')}>Mock vendor</button><button type="button" aria-pressed={way === 'folder'} onClick={() => setWay('folder')}>Messy folder</button></div>
+        <div hidden={way !== 'folder'}><Gather busy={busy || filling} setBusy={setFilling} onDone={gathered} /></div>
+        <section className="card plain mock" hidden={way !== 'mock'}><label className="f">Mock vendor<select value={which} onChange={(e) => setWhich(e.target.value)}>{MOCKS.map((m) => <option key={m.key} value={m.key}>{m.name}: {m.hint}</option>)}</select></label><button type="button" className="btn" disabled={busy || filling} onClick={() => fillMock(which)}>{filling ? 'Filling…' : 'Fill mock info'}</button></section>
         <label className="f">Registration form PDF. It fills in the details for you.<input type="file" name="reg" accept="application/pdf" onChange={(e) => fill(e.target.files?.[0])} /></label>{note && <p role="status" className="note">{note}</p>}
         <Fields key={n} f={form} /><Files onPick={add} /><div><button className="btn main" data-tour={filling ? undefined : 'submit'} disabled={busy || filling}>Check this vendor</button></div></form>
     </main><Preview files={files} at={at} setAt={setAt} /></div>

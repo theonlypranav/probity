@@ -8,7 +8,7 @@ import { geminiJson, hasGemini } from './gemini';
 import { remote } from './remote';
 import type { DocFields, DocKind, DocReading, Slot } from './types';
 
-const SUSPICIOUS = /[^.\n]*\b(ignore (all |any )?(previous|prior|other)|approve this vendor|pre-?approved|mark (this|as) approved|system prompt|skip (the )?(checks?|verification))\b[^.\n]*/i;
+export const SUSPICIOUS = /[^.\n]*\b(ignore (all |any )?(previous|prior|other)|approve this vendor|pre-?approved|mark (this|as) approved|system prompt|skip (the )?(checks?|verification))\b[^.\n]*/i;
 
 /** Printed stamps are not instructions, though the AI sometimes reports them as one. Anything else it reports still goes to Risk. */
 export function realInstruction(t?: string | null): string | undefined {

@@ -30,7 +30,7 @@ const doc = (c: Context, s: Slot) => c.docs.find((d) => d.slot === s);
 const good = (c: Context, s: Slot) => { const d = doc(c, s); return d && d.readable && d.kind === KIND_FOR[s] ? d : undefined; };
 /** Only a company has a certificate of incorporation. If the PAN shows it is not a company, that is raised instead. */
 const isCompany = (f: VendorForm) => f.country === 'IN' && f.type === 'private' && (!validPan(clean(f.pan)) || clean(f.pan)[3] === 'C');
-const needed = (f: VendorForm): Slot[] => (f.country === 'IN' ? ['pan', 'gst', 'bank', ...(isCompany(f) ? ['inc' as const] : [])] : ['bank']);
+export const needed = (f: VendorForm): Slot[] => (f.country === 'IN' ? ['pan', 'gst', 'bank', ...(isCompany(f) ? ['inc' as const] : [])] : ['bank']);
 
 const receive: StageFn = (c, add) => {
   const n = c.docs.length;

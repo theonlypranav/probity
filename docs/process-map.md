@@ -11,6 +11,8 @@
 
 A vendor is rejected only after Risk confirms fraud. A technical fault stops the case. It never approves.
 
+A messy folder is sorted before the first stage. AI labels each file, code fills in the form and lists what is missing, and a person presses Check.
+
 ## Assumptions
 1. The buyer is a mid-size Indian company, and its Indian vendors are GST-registered.
 2. A foreign vendor always goes to a person after basic checks.

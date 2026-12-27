@@ -2,12 +2,12 @@
 export const STATIC = process.env.NEXT_PUBLIC_STATIC === '1';
 export const BASE = process.env.NEXT_PUBLIC_BASE || '';
 /** True when vendors are kept in this browser: always on GitHub Pages, and elsewhere when no database is set up. */
-export const where = { local: STATIC };
+export const where = { local: STATIC, drive: false };
 let ready: Promise<void> | null = null;
 async function findOut() {
   if (process.env.NEXT_PUBLIC_STATIC === '1') return;
   const r = await fetch('/api/mode', { cache: 'no-store' }); if (!r.ok) throw new Error('The server did not answer. Try again.');
-  const m = await r.json(); where.local = !m.db;
+  const m = await r.json(); where.local = !m.db; where.drive = m.drive;
   if (!m.db) (await import('./remote')).remote.ai = m.ai;
 }
 export async function api(url: string, init?: RequestInit): Promise<Response> {
