@@ -1,5 +1,7 @@
 # Probity
 
+[![Probity home page: Know who you're paying](docs/hero.png)](https://probity-dusky.vercel.app/#home)
+
 **Checks that a new vendor is who they say they are, before anyone pays them.**
 
 **[Open the live demo, with Gemini](https://probity-dusky.vercel.app)** · [Browser-only copy, no AI](https://theonlypranav.github.io/probity/) · [Download test documents](https://probity-dusky.vercel.app/packs/probity-test-documents.zip) · [Process map and assumptions](docs/process-map.md)
