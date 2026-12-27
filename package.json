@@ -1,0 +1,29 @@
+{
+  "name": "probity",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Checks a new vendor before anyone pays them. Built for Zamp's AI Solutions Analyst case study, PS-2.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "build:pages": "sh scripts/build-pages.sh",
+    "test": "tsx --test tests/*.test.ts",
+    "stress": "tsx scripts/stress.ts",
+    "samples": "python3 scripts/make_samples.py && python3 scripts/make_packs.py"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "unpdf": "^3.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}

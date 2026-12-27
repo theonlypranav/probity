@@ -1,0 +1,4 @@
+import '@/lib/samples-node';
+import { getState } from '@/lib/handlers';
+export const dynamic = 'force-dynamic';
+export const GET = () => getState();
