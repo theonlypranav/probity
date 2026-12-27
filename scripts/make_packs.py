@@ -10,14 +10,7 @@ PK = os.path.join(ROOT, 'public', 'packs'); shutil.rmtree(PK, ignore_errors=True
 T = {'sole': 'Sole proprietor', 'partnership': 'Partnership', 'private': 'Private company'}
 CONS = {'sole': 'Proprietorship', 'partnership': 'Partnership', 'private': 'Private Limited Company'}
 IF = 'TEST0000456'
-def form(p, name, typ, city, pn, g, acc, spend, country='India'):
-    W2, H2 = A4; c = canvas.Canvas(p, pagesize=A4); c.setTitle('Vendor Registration Form')
-    c.setFont('Helvetica-Bold', 20); c.drawString(50, H2-70, 'Vendor Registration Form'); c.setFillColorRGB(.7,.15,.12); c.setFont('Helvetica-Bold', 9); c.drawRightString(W2-50, H2-68, 'TEST DOCUMENT')
-    y = H2-115
-    for k, v in [('Vendor Name', name), ('Business Type', typ), ('Country', country), ('City', city), ('PAN', pn), ('GST Number or Tax ID', g), ('Bank Account Number', acc), ('IFSC', IF), ('Expected Yearly Spend', f'Rs {spend:,}')]:
-        c.setStrokeColorRGB(.86,.86,.89); c.line(50, y-13, W2-50, y-13)
-        c.setFillColorRGB(.36,.36,.40); c.setFont('Helvetica', 11); c.drawString(50, y, k + ':'); c.setFillColorRGB(.11,.11,.14); c.setFont('Helvetica-Bold', 12); c.drawString(215, y, v); y -= 38
-    c.showPage(); c.save()
+def form(p, name, typ, city, pn, g, acc, spend): docs_art.form(p, name, typ, city, pn, g, acc, spend, IF)
 # folder, vendor, type, city, state, pan, legal, account, spend, holder, what to expect, why
 P = [
  ('1-clean-vendor','Green Valley Organics Pvt Ltd','private','Coimbatore','33','AAZCG4172E','Green Valley Organics Private Limited','70210033458812',1400000,'Green Valley Organics Private Limited','Approved','Every detail agrees.'),

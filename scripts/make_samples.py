@@ -1,6 +1,5 @@
 """Makes the made-up test vendors and their documents. Every file says TEST DOCUMENT."""
 import io, json, os
-from reportlab.lib.pagesizes import A5, landscape
 from reportlab.pdfgen import canvas
 from reportlab.lib.utils import ImageReader
 ROOT = os.path.join(os.path.dirname(__file__), '..'); OUT = os.path.join(ROOT, 'public', 'samples'); os.makedirs(OUT, exist_ok=True)
@@ -10,32 +9,17 @@ def gst(state, pan):
     for i, ch in enumerate(s):
         p = B36.index(ch) * (2 if i % 2 else 1); t += p // 36 + p % 36
     return s + B36[(36 - t % 36) % 36]
-W, H = landscape(A5)
-def page(path, title, rows, stamp=None, note=None):
-    c = canvas.Canvas(path, pagesize=(W, H)); c.setTitle(title)
-    c.setFillColorRGB(.11,.11,.14); c.setFont('Helvetica-Bold', 17); c.drawString(40, H-52, title)
-    c.setFont('Helvetica-Bold', 9); c.setFillColorRGB(.70,.15,.12); c.drawRightString(W-40, H-50, 'TEST DOCUMENT')
-    c.setStrokeColorRGB(.8,.8,.84); c.line(40, H-66, W-40, H-66)
-    if stamp:
-        c.saveState(); c.setFillColorRGB(.84,.84,.87); c.setFont('Helvetica-Bold', 46); c.translate(W/2, 62); c.rotate(8); c.drawCentredString(0, 0, stamp); c.restoreState()
-    y = H-98
-    for k, v in rows:
-        c.setFillColorRGB(.36,.36,.40); c.setFont('Helvetica', 11); c.drawString(40, y, k + ':')
-        c.setFillColorRGB(.11,.11,.14); c.setFont('Helvetica-Bold', 13); c.drawString(225, y, v); y -= 30
-    if note: c.setFont('Helvetica', 10); c.drawString(40, y-4, 'Note: ' + note)
-    c.showPage(); c.save()
-def pan(p, name, no): page(p, 'Permanent Account Number Card', [('Name', name), ('Permanent Account Number', no)])
-def cert(p, no, legal, trade, cons, addr): page(p, 'GST Registration Certificate', [('Registration Number', no), ('Legal Name', legal), ('Trade Name', trade), ('Constitution of Business', cons), ('Address', addr)])
+import docs_art
+from docs_art import pan, cert, cheque
 STATE = {'29':'KA','27':'MH','33':'TN','09':'UP','24':'GJ'}
-def inc(p, name, pn, st, year, n): page(p, 'Certificate of Incorporation', [('Company Name', name), ('Corporate Identification Number', f'U00000{STATE[st]}{year}PTC{n:06d}'), ('PAN of the Company', pn), ('Date of Incorporation', f'14 March {year}')])
-def cheque(p, bank, holder, acc, ifsc, note=None): page(p, bank + ' Cheque', [('Account Holder', holder), ('Account Number', acc), ('IFSC', ifsc)], 'CANCELLED', note)
+def inc(p, name, pn, st, year, n): docs_art.inc(p, name, pn, STATE[st], year, n)
 def blur(src, dst):
     """Turns a page into a badly out-of-focus photo with no text of its own."""
     from pdf2image import convert_from_path
     from PIL import ImageFilter
     im = convert_from_path(src, dpi=70)[0].filter(ImageFilter.GaussianBlur(5.5))
     b = io.BytesIO(); im.save(b, 'JPEG', quality=45); b.seek(0)
-    c = canvas.Canvas(dst, pagesize=(W, H)); c.drawImage(ImageReader(b), 0, 0, W, H); c.save()
+    c = canvas.Canvas(dst, pagesize=im.size); c.drawImage(ImageReader(b), 0, 0, *im.size); c.save()
 CONS = {'sole': 'Proprietorship', 'partnership': 'Partnership', 'private': 'Private Limited Company'}
 IFSC = 'TEST0000123'; BANK = 'Sample Bank'
 #  key, vendor name, type, city, state, pan, legal name, account, spend, holder, hint, live
