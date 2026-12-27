@@ -27,7 +27,11 @@ When no rule covers a case, Finance answers in plain English, sees which vendors
 3. **A sole proprietor's personal bank account** has no rule, so it stops, asks, and learns. A similar vendor then passes, and one with an account in someone else's name still stops.
 
 ## Try it
-1. Open the live demo and press **Check a vendor**.
+To watch it run by itself, press **Walk me through**. It takes about a minute.
+
+To try it yourself:
+
+1. Open the live demo and press **Check a vendor**. **Fill mock info** adds the details and documents of a made-up vendor.
 2. Pick a ready-made vendor, or download the test documents and upload a folder. `registration-form.pdf` fills in the details.
 3. `START-HERE.pdf` lists the result to expect for each folder.
 
