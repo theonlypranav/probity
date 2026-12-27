@@ -55,3 +55,15 @@ test('plain-English instructions become rules, questions or refusals', async () 
   assert.equal(checkDraft({ ...parseInstruction(good), namesMatch: false }).kind, 'question');
 });
 test('a stop rule works, and only on the vendors it names', async () => { const stop: Rule = { ...RULE4, id: 5, action: 'finance', when: { vendorType: 'private', spendAbove: 1500000 }, onlyIf: {} }; assert.equal((await run('sunrise', { rules: [stop] })).decision.status, 'Needs attention'); assert.equal((await run('blueleaf', { rules: [stop] })).decision.status, 'Approved'); });
+test('a private company needs its certificate of incorporation, other types do not', async () => {
+  const docs = await read('sunrise'), without = await run('sunrise', { docs: docs.filter((d) => d.slot !== 'inc') });
+  assert.equal(docs.find((d) => d.slot === 'inc')!.kind, 'inc'); assert.equal(without.decision.owner, 'Vendor'); assert.match(without.decision.draft, /ertificate of incorporation/i);
+  assert.equal((await run('orbit')).decision.status, 'Approved'); assert.ok((await run('sunrise')).findings.some((f) => f.id === 'incorporation'));
+});
+test('the certificate of incorporation must match the company', async () => {
+  const docs = await read('sunrise'), change = (f: object) => run('sunrise', { docs: docs.map((d) => (d.slot === 'inc' ? { ...d, fields: { ...d.fields, ...f } } : d)) });
+  assert.equal((await change({ companyName: 'Moonrise Foods Private Limited' })).decision.owner, 'Finance');
+  assert.equal((await change({ cin: 'U00000KA2016PTC00000' })).decision.owner, 'Vendor');
+  assert.equal((await change({ cin: 'U00000KA2016PLC000001' })).decision.reason, 'The business type and the certificate of incorporation disagree');
+  assert.equal((await change({ pan: 'ABCCX1111A' })).decision.owner, 'Risk');
+});

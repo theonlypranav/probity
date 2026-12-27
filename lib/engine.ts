@@ -2,15 +2,15 @@
  * The rules engine. Plain code, no AI: the same vendor always gets the same answer.
  * AI reads documents and drafts rules elsewhere. It never decides.
  */
-import { clean, EXPECTED_PAN, FOREIGN_TAX, gstProblem, looksIndianGst, PAN_HOLDER, panInGst, validAccount, validIfsc, validPan } from './ids';
+import { clean, EXPECTED_PAN, FOREIGN_TAX, gstProblem, looksIndianGst, PAN_HOLDER, panInGst, validAccount, validCin, validIfsc, validPan } from './ids';
 import { sameName, samePerson } from './names';
 import { COUNTRY_LABEL, SLOT_LABEL, TYPE_LABEL } from './types';
 import type { Decision, DocReading, Finding, Rule, Slot, Stage, VendorCase, VendorForm } from './types';
 
 export const rupees = (n: number) => (n >= 100000 ? `₹${+(n / 100000).toFixed(2)} lakh` : `₹${n.toLocaleString('en-IN')}`);
 const tail = (s?: string) => (s ? clean(s).slice(-4) : '');
-const KIND_FOR: Record<Slot, string> = { pan: 'pan', gst: 'gst', bank: 'cheque' };
-const KIND_NAME: Record<string, string> = { pan: 'a PAN card', gst: 'a GST certificate', cheque: 'a cancelled cheque', unknown: 'something I do not recognise' };
+const KIND_FOR: Record<Slot, string> = { pan: 'pan', gst: 'gst', bank: 'cheque', inc: 'inc' };
+const KIND_NAME: Record<string, string> = { pan: 'a PAN card', gst: 'a GST certificate', cheque: 'a cancelled cheque', inc: 'a certificate of incorporation', unknown: 'something I do not recognise' };
 const CONSTITUTION: Record<VendorForm['type'], RegExp> = { sole: /propriet/i, partnership: /partner|llp/i, private: /private|company/i };
 
 export interface Context {
@@ -28,7 +28,9 @@ type StageFn = (c: Context, add: Add) => void;
 const doc = (c: Context, s: Slot) => c.docs.find((d) => d.slot === s);
 /** A document that is present, readable and the right kind. */
 const good = (c: Context, s: Slot) => { const d = doc(c, s); return d && d.readable && d.kind === KIND_FOR[s] ? d : undefined; };
-const needed = (f: VendorForm): Slot[] => (f.country === 'IN' ? ['pan', 'gst', 'bank'] : ['bank']);
+/** Only a company has a certificate of incorporation. If the PAN shows it is not a company, that is raised instead. */
+const isCompany = (f: VendorForm) => f.country === 'IN' && f.type === 'private' && (!validPan(clean(f.pan)) || clean(f.pan)[3] === 'C');
+const needed = (f: VendorForm): Slot[] => (f.country === 'IN' ? ['pan', 'gst', 'bank', ...(isCompany(f) ? ['inc' as const] : [])] : ['bank']);
 
 const receive: StageFn = (c, add) => {
   const n = c.docs.length;
@@ -49,7 +51,7 @@ const read: StageFn = (c, add) => {
 const complete: StageFn = (c, add) => {
   let fine = true;
   for (const s of needed(c.form)) {
-    const d = doc(c, s), label = s === 'bank' ? 'cancelled cheque' : SLOT_LABEL[s];
+    const d = doc(c, s), label = s === 'bank' ? 'cancelled cheque' : s === 'inc' ? 'certificate of incorporation' : SLOT_LABEL[s];
     if (!d) { fine = false; add('vendor', `missing-${s}`, `The ${label} is missing`, 'I asked the vendor for it.', { ask: `your ${label}` }); }
     else if (d.readable && d.kind !== KIND_FOR[s]) { fine = false; add('vendor', `wrong-${s}`, `The ${label} is the wrong document`, `The file is ${KIND_NAME[d.kind]}. I asked for the ${label} only.`, { why: `I expected ${KIND_NAME[KIND_FOR[s]]} in ${d.fileName}.`, ask: `your ${label}. The file you sent is ${KIND_NAME[d.kind]}` }); }
     else if (!d.readable) fine = false;
@@ -67,7 +69,7 @@ const cross: StageFn = (c, add) => {
     else add('finance', 'foreign', 'This is a foreign vendor', `The ${t.name} is in the right format, but I cannot confirm it. A person decides.`);
     return;
   }
-  const pan = good(c, 'pan')?.fields, gst = good(c, 'gst')?.fields;
+  const pan = good(c, 'pan')?.fields, gst = good(c, 'gst')?.fields, inc = isCompany(f) ? good(c, 'inc')?.fields : undefined;
   const panNo = clean(f.pan), gstNo = clean(f.taxId), before = add;
   let bad = 0;
   add = (s, ...rest) => { if (s !== 'pass' && s !== 'note') bad++; before(s, ...rest); };
@@ -85,6 +87,14 @@ const cross: StageFn = (c, add) => {
     if (sameName(f.name, gst.legalName)) { /* same name: nothing to explain */ }
     else if (sameName(f.name, gst.tradeName)) before(f.type === 'sole' ? 'pass' : 'note', 'trade-name', f.type === 'sole' ? 'The business name is on the GST certificate' : 'The two names belong to one business', `It trades as ${gst.tradeName}. Its legal name is ${gst.legalName}.`, { why: 'The GST certificate lists both names, so the difference is harmless.' });
     else add('finance', 'vendor-name', 'The vendor name is not on the GST certificate', `The form says ${f.name}. The certificate says ${gst.legalName}${gst.tradeName ? `, trading as ${gst.tradeName}` : ''}.`);
+  }
+  if (inc) {
+    const was = bad, company = gst?.legalName || pan?.name;
+    if (!validCin(inc.cin)) add('vendor', 'cin-format', 'The company number is not valid', `"${inc.cin}" is not in the format of a CIN.`, { why: 'A CIN has 21 characters: listing, industry, state, year, company type and registration number.', ask: 'a clear copy of your certificate of incorporation, because the company number on it is not valid' });
+    else if (clean(inc.cin).slice(12, 15) === 'PLC') add('vendor', 'type-cin', 'The business type and the certificate of incorporation disagree', 'The form says private company. The company number belongs to a public company.', { why: 'Characters 13 to 15 of a CIN show the kind of company. Here they are "PLC".', ask: 'confirmation of your business type, because it does not match your certificate of incorporation' });
+    if (inc.pan && clean(inc.pan) !== panNo) add('risk', 'inc-pan', 'The certificate of incorporation shows a different PAN', `The certificate says ${inc.pan}. The form says ${f.pan}.`);
+    if (company && !sameName(inc.companyName, company)) add('finance', 'inc-name', 'The certificate of incorporation is for another company', `The certificate says ${inc.companyName || 'nothing I could read'}. The GST certificate says ${company}.`);
+    if (bad === was) before('pass', 'incorporation', 'The company is on its certificate of incorporation', `${inc.companyName}, incorporated in ${clean(inc.cin).slice(8, 12)}.`, { why: `The name${inc.pan ? ' and PAN match' : ' matches'} the other documents, and the company number ${clean(inc.cin)} is in the right format. I did not look it up with the government.` });
   }
   if (!bad && pan && gst) before('pass', 'ids', `PAN and GST belong to the same ${f.type === 'sole' ? 'person' : 'business'}`, `Both are in the name of ${pan.name}.`, { why: 'The PAN inside the GST number is the same as the one on the PAN card.' });
 };

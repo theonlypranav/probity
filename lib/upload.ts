@@ -1,9 +1,9 @@
 import type { Upload } from './samples';
-import type { Slot, VendorForm } from './types';
+import { SLOTS, type VendorForm } from './types';
 const TYPES = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'];
 export async function uploadsFrom(fd: FormData): Promise<Upload[] | string> {
   const out: Upload[] = []; let total = 0;
-  for (const slot of ['pan', 'gst', 'bank'] as Slot[]) {
+  for (const slot of SLOTS) {
     const f = fd.get(slot);
     if (!(f instanceof File) || !f.size) continue;
     if (!TYPES.includes(f.type)) return `${f.name} is not a PDF or photo.`;

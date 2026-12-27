@@ -21,11 +21,13 @@ def page(path, title, rows, stamp=None, note=None):
     y = H-98
     for k, v in rows:
         c.setFillColorRGB(.36,.36,.40); c.setFont('Helvetica', 11); c.drawString(40, y, k + ':')
-        c.setFillColorRGB(.11,.11,.14); c.setFont('Helvetica-Bold', 13); c.drawString(205, y, v); y -= 30
+        c.setFillColorRGB(.11,.11,.14); c.setFont('Helvetica-Bold', 13); c.drawString(225, y, v); y -= 30
     if note: c.setFont('Helvetica', 10); c.drawString(40, y-4, 'Note: ' + note)
     c.showPage(); c.save()
 def pan(p, name, no): page(p, 'Permanent Account Number Card', [('Name', name), ('Permanent Account Number', no)])
 def cert(p, no, legal, trade, cons, addr): page(p, 'GST Registration Certificate', [('Registration Number', no), ('Legal Name', legal), ('Trade Name', trade), ('Constitution of Business', cons), ('Address', addr)])
+STATE = {'29':'KA','27':'MH','33':'TN','09':'UP','24':'GJ'}
+def inc(p, name, pn, st, year, n): page(p, 'Certificate of Incorporation', [('Company Name', name), ('Corporate Identification Number', f'U00000{STATE[st]}{year}PTC{n:06d}'), ('PAN of the Company', pn), ('Date of Incorporation', f'14 March {year}')])
 def cheque(p, bank, holder, acc, ifsc, note=None): page(p, bank + ' Cheque', [('Account Holder', holder), ('Account Number', acc), ('IFSC', ifsc)], 'CANCELLED', note)
 def blur(src, dst):
     """Turns a page into a badly out-of-focus photo with no text of its own."""
@@ -57,6 +59,7 @@ for k,name,typ,city,st,pn,legal,acc,spend,holder,hint,live in V:
     d = os.path.join(OUT, k); os.makedirs(d, exist_ok=True); g = gst(st, pn); uk = k == 'harbour'
     docs = {'pan': 'pan-card.pdf', 'gst': 'gst-certificate.pdf', 'bank': 'cancelled-cheque.pdf'}
     pan(f'{d}/pan-card.pdf', legal, pn); cert(f'{d}/gst-certificate.pdf', g, legal, name, CONS[typ], f'{city}, sample address'); cheque(f'{d}/cancelled-cheque.pdf', BANK, holder, acc, IFSC)
+    if typ == 'private' and not uk and pn[3] == 'C': inc(f'{d}/certificate-of-incorporation.pdf', legal, pn, st, 2016 + len(out) % 6, len(out) + 1); docs['inc'] = 'certificate-of-incorporation.pdf'
     fix = None
     if k == 'lotus': os.replace(f'{d}/cancelled-cheque.pdf', f'{d}/corrected-cheque.pdf'); pan(f'{d}/cancelled-cheque.pdf', legal, pn); fix = {'bank': 'corrected-cheque.pdf'}
     if k == 'metro': os.replace(f'{d}/cancelled-cheque.pdf', f'{d}/corrected-cheque.pdf'); blur(f'{d}/corrected-cheque.pdf', f'{d}/cancelled-cheque.pdf'); fix = {'bank': 'corrected-cheque.pdf'}

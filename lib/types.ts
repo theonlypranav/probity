@@ -1,7 +1,8 @@
 export type VendorType = 'sole' | 'partnership' | 'private';
 export type Country = 'IN' | 'GB' | 'US' | 'AE' | 'SG';
-export type Slot = 'pan' | 'gst' | 'bank';
-export type DocKind = 'pan' | 'gst' | 'cheque' | 'unknown';
+export type Slot = 'pan' | 'gst' | 'bank' | 'inc';
+export const SLOTS: Slot[] = ['pan', 'gst', 'bank', 'inc'];
+export type DocKind = 'pan' | 'gst' | 'cheque' | 'inc' | 'unknown';
 
 export interface VendorForm {
   name: string;
@@ -22,6 +23,8 @@ export interface DocFields {
   tradeName?: string;
   gstin?: string;
   constitution?: string;
+  companyName?: string; // name on a certificate of incorporation
+  cin?: string;
   holder?: string;
   account?: string;
   ifsc?: string;
@@ -110,4 +113,4 @@ export interface VendorCase {
 
 export const TYPE_LABEL: Record<VendorType, string> = { sole: 'Sole proprietor', partnership: 'Partnership', private: 'Private company' };
 export const COUNTRY_LABEL: Record<Country, string> = { IN: 'India', GB: 'United Kingdom', US: 'United States', AE: 'United Arab Emirates', SG: 'Singapore' };
-export const SLOT_LABEL: Record<Slot, string> = { pan: 'PAN card', gst: 'GST certificate', bank: 'Bank proof' };
+export const SLOT_LABEL: Record<Slot, string> = { pan: 'PAN card', gst: 'GST certificate', bank: 'Bank proof', inc: 'Certificate of incorporation' };

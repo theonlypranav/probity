@@ -39,3 +39,7 @@ export const FOREIGN_TAX: Record<Exclude<Country, 'IN'>, { name: string; test: R
   AE: { name: 'UAE tax registration number', test: /^[0-9]{15}$/ },
   SG: { name: 'Singapore UEN', test: /^([0-9]{8,9}[A-Z]|[TSR][0-9]{2}[A-Z]{2}[0-9]{4}[A-Z])$/ },
 };
+
+/** Corporate Identification Number: listing, industry, state, year, company type, registration number. The format only: it is not looked up. */
+export const CIN = /^[LU]\d{5}[A-Z]{2}(19|20)\d{2}[A-Z]{3}\d{6}$/;
+export const validCin = (s?: string) => CIN.test(clean(s));

@@ -6,7 +6,8 @@
   "docs": {
    "pan": "pan-card.pdf",
    "gst": "gst-certificate.pdf",
-   "bank": "cancelled-cheque.pdf"
+   "bank": "cancelled-cheque.pdf",
+   "inc": "certificate-of-incorporation.pdf"
   },
   "fix": null,
   "form": {
@@ -28,7 +29,8 @@
   "docs": {
    "pan": "pan-card.pdf",
    "gst": "gst-certificate.pdf",
-   "bank": "cancelled-cheque.pdf"
+   "bank": "cancelled-cheque.pdf",
+   "inc": "certificate-of-incorporation.pdf"
   },
   "fix": null,
   "form": {
@@ -205,7 +207,8 @@
   "docs": {
    "pan": "pan-card.pdf",
    "gst": "gst-certificate.pdf",
-   "bank": "cancelled-cheque.pdf"
+   "bank": "cancelled-cheque.pdf",
+   "inc": "certificate-of-incorporation.pdf"
   },
   "fix": null,
   "form": {

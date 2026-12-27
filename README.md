@@ -70,10 +70,10 @@ Open http://localhost:3000. With no key it reads PDFs that contain text. Put `GE
 Then push the contents of `out/` to the `gh-pages` branch.
 
 ## Tests
-    npm test          # 31 tests, using the real sample PDFs
+    npm test          # 33 tests, using the real sample PDFs
     npm run stress    # 300 broken and 100 good vendors
 
-Latest result: 0 of 300 broken vendors approved, 90 of 100 good vendors approved without help. The ten it stopped had shortened names. This tests the rules, not how well AI reads a scan, and the test was written alongside the rules.
+Latest result: 0 of 300 broken vendors approved, 93 of 100 good vendors approved without help. The seven it stopped had shortened names. This tests the rules, not how well AI reads a scan, and the test was written alongside the rules.
 
 ## Where things are
 | File | What it does |

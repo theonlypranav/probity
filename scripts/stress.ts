@@ -25,7 +25,7 @@ function vendor(t: VendorType = pick(['sole', 'partnership', 'private'])): V {
   const p = pan(t), g = gst(p), a = account(), ifsc = 'TEST0' + rep(D, 6), trade = `${pick(WORD)} ${pick(WORK)}`;
   const owner = `${pick(FIRST)} ${pick(LAST)}`, legal = t === 'sole' ? owner : t === 'private' ? `${trade} Private Limited` : trade, name = t === 'private' ? `${trade} Pvt Ltd` : trade;
   const d = (slot: DocReading['slot'], kind: DocReading['kind'], fields: DocReading['fields']): DocReading => ({ slot, kind, fields, fileName: `${slot}.pdf`, readable: true, reader: 'text' });
-  return { form: { name, type: t, country: 'IN', city: 'Pune', pan: p, taxId: g, account: a, ifsc, spend: int(1, 4) * 100000 + int(0, 99999) }, docs: [d('pan', 'pan', { pan: p, name: legal }), d('gst', 'gst', { gstin: g, legalName: legal, tradeName: trade, constitution: CONS[t] }), d('bank', 'cheque', { account: a, ifsc, holder: legal })] };
+  return { form: { name, type: t, country: 'IN', city: 'Pune', pan: p, taxId: g, account: a, ifsc, spend: int(1, 4) * 100000 + int(0, 99999) }, docs: [d('pan', 'pan', { pan: p, name: legal }), d('gst', 'gst', { gstin: g, legalName: legal, tradeName: trade, constitution: CONS[t] }), d('bank', 'cheque', { account: a, ifsc, holder: legal }), ...(t === 'private' ? [d('inc', 'inc', { companyName: legal, pan: p, cin: `U00000MH${int(1990, 2025)}PTC${rep(D, 6)}` })] : [])] };
 }
 
 const rule4: Rule = { id: 4, text: '', when: { vendorType: 'sole', accountType: 'personal' }, onlyIf: { namesMatch: true, spendBelow: 500000 }, action: 'approve', approvedBy: 'Finance', approvedAt: '', version: 1 };
@@ -35,7 +35,7 @@ const others: VendorCase[] = Array.from({ length: 40 }, (_, i) => store(vendor()
 const BREAK: Record<string, (v: V) => void> = {
   'PAN does not match GST number': (v) => { const g = gst(pan(v.form.type)); v.form.taxId = g; set(v, 'gst', { gstin: g }); },
   'Invalid GST number': (v) => { const g = v.form.taxId, i = int(0, 14); let c = g[i]; while (c === g[i]) c = /\d/.test(g[i]) ? D() : L(); const b = g.slice(0, i) + c + g.slice(i + 1); v.form.taxId = b; set(v, 'gst', { gstin: b }); },
-  'PAN card missing': (v) => { v.docs = v.docs.filter((d) => d.slot !== 'pan'); },
+  'A required document missing': (v) => { const drop = v.form.type === 'private' && rnd() < 0.5 ? 'inc' : 'pan'; v.docs = v.docs.filter((d) => d.slot !== drop); },
   'Bank proof missing or unreadable': (v) => { if (rnd() < 0.5) v.docs = v.docs.filter((d) => d.slot !== 'bank'); else Object.assign(v.docs[2], { readable: false, kind: 'unknown', fields: {} }); },
   'Wrong document uploaded': (v) => { const i = int(0, 2), j = (i + int(1, 2)) % 3; Object.assign(v.docs[i], { kind: v.docs[j].kind, fields: { ...v.docs[j].fields } }); },
   'Account in someone else\'s name': (v) => { let h = v.docs[2].fields.holder; while (h === v.docs[2].fields.holder) h = rnd() < 0.5 ? `${pick(FIRST)} ${pick(LAST)}` : `${pick(WORD)} ${pick(WORK)}`; if (h === v.form.name) h = 'Zeta Holdings'; set(v, 'bank', { holder: h }); },

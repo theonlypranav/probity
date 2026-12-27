@@ -3,7 +3,7 @@
  "brokenTried": 300,
  "wronglyApproved": 0,
  "goodTried": 100,
- "goodApproved": 90,
+ "goodApproved": 93,
  "bad": [
   {
    "problem": "PAN does not match GST number",
@@ -22,7 +22,7 @@
    }
   },
   {
-   "problem": "PAN card missing",
+   "problem": "A required document missing",
    "tried": 30,
    "wronglyApproved": 0,
    "sent": {
@@ -130,12 +130,12 @@
   {
    "difference": "initial instead of first name",
    "tried": 10,
-   "approved": 4
+   "approved": 9
   },
   {
    "difference": "shortened by the bank",
    "tried": 10,
-   "approved": 6
+   "approved": 4
   }
  ]
 }

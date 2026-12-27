@@ -12,6 +12,7 @@ async function start(p: string) {
   const h = await load(), one = new FormData(); await h.getState(); one.set('file', pdf(`${p}/registration-form`));
   const { form } = await (await h.postForm(post(one))).json(), fd = new FormData(); fd.set('form', JSON.stringify(form));
   for (const [k, f] of [['pan', 'pan-card'], ['gst', 'gst-certificate'], ['bank', 'cancelled-cheque']]) fd.set(k, pdf(`${p}/${f}`));
+  if (form.type === 'private') fd.set('inc', pdf(`${p}/certificate-of-incorporation`));
   return last(await h.postRun(post(fd)));
 }
 const reply = async (id: string, o: { form?: object; message?: string; bank?: string }) => { const fd = new FormData(); fd.set('form', JSON.stringify(o.form || {})); if (o.message) fd.set('message', o.message); if (o.bank) fd.set('bank', pdf(o.bank)); return (await load()).postResubmit(post(fd), id); };

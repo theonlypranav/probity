@@ -5,7 +5,7 @@ import type { Rule, VendorCase } from './types';
 export interface StoredFile { mime: string; b64: string }
 interface Mem { cases: Map<string, VendorCase>; rules: Map<number, Rule>; files: Map<string, StoredFile> }
 const g = globalThis as unknown as { __probity?: Mem };
-const KEEP = 'probity-v1', browser = typeof window !== 'undefined';
+const KEEP = 'probity-v2', browser = typeof window !== 'undefined';
 function restore(): Mem {
   if (browser) try { const j = JSON.parse(localStorage.getItem(KEEP) || ''); return { cases: new Map(j.cases), rules: new Map(j.rules), files: new Map(j.files) }; } catch { /* nothing saved yet */ }
   return { cases: new Map(), rules: new Map(), files: new Map() };

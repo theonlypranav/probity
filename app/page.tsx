@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, BASE, where } from '@/lib/api';
 import { canApproveOnce, canClear, rupees } from '@/lib/engine';
-import { clean, panInGst } from '@/lib/ids';
+import { clean, panInGst, validCin } from '@/lib/ids';
 import { MOCKS, mockFile } from '@/lib/mock';
 import type { Change } from '@/lib/impact';
 import { RECOMMENDED, type DraftRule } from '@/lib/instruct';
@@ -10,7 +10,7 @@ import { smooth } from '@/lib/smooth';
 import { Home } from './home';
 import { Tour } from './tour';
 import { sameName, samePerson } from '@/lib/names';
-import { COUNTRY_LABEL, SLOT_LABEL, TYPE_LABEL } from '@/lib/types';
+import { COUNTRY_LABEL, SLOT_LABEL, SLOTS, TYPE_LABEL } from '@/lib/types';
 import type { DocReading, Finding, Rule, Slot, Status, VendorCase, VendorForm } from '@/lib/types';
 
 type Results = { brokenTried: number; wronglyApproved: number; goodTried: number; goodApproved: number; bad: { problem: string; tried: number; wronglyApproved: number }[]; good: { difference: string; tried: number; approved: number }[] };
@@ -164,7 +164,7 @@ function Ask({ c, busy, attempt, reload }: { c: VendorCase; busy: boolean; attem
   </section>;
 }
 
-function Files({ need, onPick }: { need?: Slot[]; onPick?: (k: Slot, f?: File) => void }) { return <div className={onPick ? "files" : "grid"}>{(need || ['pan', 'gst', 'bank'] as Slot[]).map((k) => <label className="f" key={k}>{k === 'bank' ? 'Cancelled cheque' : SLOT_LABEL[k]}<input type="file" name={`doc-${k}`} accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(e) => onPick?.(k, e.target.files?.[0])} /></label>)}</div>; }
+function Files({ need, onPick }: { need?: Slot[]; onPick?: (k: Slot, f?: File) => void }) { return <div className={onPick ? "files" : "grid"}>{(need || SLOTS).map((k) => <label className="f" key={k}><span>{k === 'bank' ? 'Cancelled cheque' : SLOT_LABEL[k]}{k === 'inc' && <span className="muted"> (private companies)</span>}</span><input type="file" name={`doc-${k}`} accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(e) => onPick?.(k, e.target.files?.[0])} /></label>)}</div>; }
 function Fields({ f }: { f?: VendorForm }) {
   return <div className="grid"><label className="f">Vendor name<input name="name" required defaultValue={f?.name} /></label>
     <label className="f">Business type<select name="type" defaultValue={f?.type || 'private'}>{Object.entries(TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -185,7 +185,7 @@ function Resubmit({ c, busy, run, hasFix }: { c: VendorCase; busy: boolean; run:
 }
 
 type Sheet = 'form' | Slot;
-const SHEETS: [Sheet, string][] = [['form', 'Form'], ['pan', 'PAN card'], ['gst', 'GST'], ['bank', 'Cheque']];
+const SHEETS: [Sheet, string][] = [['form', 'Form'], ['pan', 'PAN card'], ['gst', 'GST'], ['bank', 'Cheque'], ['inc', 'Incorporation']];
 
 /** Shows a chosen file straight from the browser, before anything is uploaded. */
 function Preview({ files, at, setAt }: { files: Partial<Record<Sheet, File>>; at: Sheet; setAt: (k: Sheet) => void }) {
@@ -207,13 +207,13 @@ function New({ s, busy, run, runSample, mock }: { s: State; busy: boolean; run: 
     const r = await api('/api/form', { method: 'POST', body: fd }), j = await r.json();
     if (r.ok) { setForm(j.form); setN((x) => x + 1); setNote(done); } else setNote(j.message);
   };
-  const put = (name: string, f: File) => { const i = el.current?.elements.namedItem(name) as HTMLInputElement | null; if (i) { const d = new DataTransfer(); d.items.add(f); i.files = d.files; } };
+  const put = (name: string, f?: File) => { const i = el.current?.elements.namedItem(name) as HTMLInputElement | null; if (i) { const d = new DataTransfer(); if (f) d.items.add(f); i.files = d.files; } };
   const fillMock = async (key: string) => {
     setFilling(true);
     try {
-      const [reg, pan, gst, bank] = await Promise.all(['registration-form', 'pan-card', 'gst-certificate', 'cancelled-cheque'].map((x) => mockFile(key, x)));
-      put('reg', reg); put('doc-pan', pan); put('doc-gst', gst); put('doc-bank', bank);
-      await fill(reg, 'Mock details and documents added. Press Check this vendor.'); setFiles({ form: reg, pan, gst, bank }); setAt('form');
+      const [reg, pan, gst, bank, inc] = await Promise.all(['registration-form', 'pan-card', 'gst-certificate', 'cancelled-cheque', ...(MOCKS.find((m) => m.key === key)?.company ? ['certificate-of-incorporation'] : [])].map((x) => mockFile(key, x)));
+      put('reg', reg); put('doc-pan', pan); put('doc-gst', gst); put('doc-bank', bank); put('doc-inc', inc);
+      await fill(reg, 'Mock details and documents added. Press Check this vendor.'); setFiles({ form: reg, pan, gst, bank, inc }); setAt('form');
     } catch (e) { setNote((e as Error).message); } finally { setFilling(false); }
   };
   useEffect(() => { if (mock && !began.current) { began.current = true; fillMock(mock); } }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -244,11 +244,12 @@ function Doc({ c, slot, go }: { c: VendorCase; slot: Slot; go: (v: View) => void
   const row = (k: string, v: string | undefined, ok: boolean, note: string) => ({ k, v: v || 'Not readable', ok: !!v && ok, note });
   const rows = d.kind === 'pan' ? [row('Name', x.name, samePerson(x.name, by('gst').legalName), `GST certificate: ${by('gst').legalName || 'not read'}`), row('PAN', x.pan, clean(x.pan) === clean(f.pan), `Form: ${f.pan || 'not given'}`)]
     : d.kind === 'gst' ? [row('GST number', x.gstin, clean(x.gstin) === clean(f.taxId), `Form: ${f.taxId || 'not given'}. Contains PAN ${panInGst(x.gstin || '') || 'not read'}`), row('Legal name', x.legalName, samePerson(x.legalName, by('pan').name) || (f.country !== 'IN' && sameName(x.legalName, f.name)), `PAN card: ${by('pan').name || 'not sent'}`), row('Trade name', x.tradeName, sameName(x.tradeName, f.name), `Form: ${f.name}`), row('Business type', x.constitution, !c.findings.some((q) => q.id === 'type-gst'), `Form: ${TYPE_LABEL[f.type]}`)]
+      : d.kind === 'inc' ? [row('Company name', x.companyName, sameName(x.companyName, by('gst').legalName), `GST certificate: ${by('gst').legalName || 'not read'}`), row('Company number (CIN)', x.cin, validCin(x.cin), 'Format checked, not looked up'), ...(x.pan ? [row('PAN', x.pan, clean(x.pan) === clean(f.pan), `Form: ${f.pan || 'not given'}`)] : [])]
       : d.kind === 'cheque' ? [row('Account number', x.account, clean(x.account) === clean(f.account) && !c.findings.some((q) => q.id === 'shared-account'), c.findings.some((q) => q.id === 'shared-account') ? 'Another vendor uses this account' : `Form: ${f.account}`), row('Account holder', x.holder, sameName(x.holder, f.name) || (f.type !== 'sole' && sameName(x.holder, by('gst').legalName)), f.type === 'sole' ? `Business: ${f.name}. Owner: ${by('pan').name || 'not read'}` : `Registered name: ${by('gst').legalName || 'not read'}`), row('IFSC', x.ifsc, clean(x.ifsc) === clean(f.ifsc), `Form: ${f.ifsc || 'not given'}`)] : [];
   return <main className="wrap"><button className="link" onClick={() => go({ v: 'case', id: c.id })}>Back to {f.name}</button>
     <div className="row" style={{ margin: '10px 0 20px' }}>{c.docs.map((q) => <button key={q.slot} className="btn" aria-pressed={q.slot === d.slot} style={q.slot === d.slot ? { background: '#1b1b22', color: '#fff' } : {}} onClick={() => go({ v: 'doc', id: c.id, slot: q.slot })}>{SLOT_LABEL[q.slot]}</button>)}</div>
     <div className="docs"><figure>{file && (/\.(png|jpe?g|webp)$/i.test(d.fileName) ? <img src={file} alt={`${SLOT_LABEL[d.slot]} from ${f.name}`} /> : <iframe src={`${file}#toolbar=0&view=FitH`} title={`${SLOT_LABEL[d.slot]} from ${f.name}`} />)}<figcaption className="muted small">{d.fileName}. Read by {{ gemini: 'Gemini', text: "the file's own text", saved: 'a saved reading', none: 'nothing: it could not be read' }[d.reader]}.</figcaption></figure>
-      <section><h2 style={{ fontSize: 19, marginBottom: 10 }}>What Probity read, and what it compared</h2>{!d.readable && <p className="refuse">{d.problem}</p>}{d.kind === 'unknown' && d.readable && <p>This is not a document I recognise.</p>}{d.kind !== 'unknown' && d.kind !== (slot === 'bank' ? 'cheque' : slot) && <p className="refuse" style={{ marginBottom: 12 }}>This is not the document that was asked for.</p>}{rows.map((r) => <div className="chk" key={r.k}><span><span className="muted small">{r.k}</span><br /><strong>{r.v}</strong><br /><span className="small">{r.note}</span></span><strong style={{ color: r.ok ? 'var(--ok)' : 'var(--warn)' }}>{r.ok ? 'Match' : 'Look here'}</strong></div>)}</section></div></main>;
+      <section><h2 style={{ fontSize: 19, marginBottom: 10 }}>What Probity read, and what it compared</h2>{!d.readable && <p className="refuse">{d.problem}</p>}{d.kind === 'unknown' && d.readable && <p>This is not a document I recognise.</p>}{d.kind !== 'unknown' && d.kind !== (slot === 'bank' ? 'cheque' : slot) && <p className="refuse" style={{ marginBottom: 12 }}>This is not the document that was asked for.</p>}{rows.map((r) => <div className="chk" key={r.k}><span><span className="muted small">{r.k}</span><br /><strong>{r.v}</strong><br /><span className="small">{r.note}</span></span><strong style={{ color: r.ok ? 'var(--ok)' : 'var(--warn)' }}>{!r.ok ? 'Look here' : r.k.includes('CIN') ? 'Valid format' : 'Match'}</strong></div>)}</section></div></main>;
 }
 
 function Rules({ s, attempt, reload, busy }: { s: State; attempt: CaseProps['attempt']; reload: () => Promise<void>; busy: boolean }) {
