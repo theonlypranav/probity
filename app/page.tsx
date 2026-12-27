@@ -6,6 +6,7 @@ import { clean, panInGst } from '@/lib/ids';
 import { MOCKS, mockFile } from '@/lib/mock';
 import type { Change } from '@/lib/impact';
 import { RECOMMENDED, type DraftRule } from '@/lib/instruct';
+import { smooth } from '@/lib/smooth';
 import { Home } from './home';
 import { Tour } from './tour';
 import { sameName, samePerson } from '@/lib/names';
@@ -25,13 +26,17 @@ const FILTERS: Status[] = ['Needs attention', 'Pending', 'Approved', 'Rejected']
 const Pill = ({ s }: { s: string }) => <span role="status" className="pill" style={{ background: PILL[s][0], color: PILL[s][1] }}>{s}</span>;
 const post = async (url: string, body: unknown) => { const r = await api(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), j = await r.json(); if (!r.ok) throw new Error(j.message || 'Something went wrong. Try again.'); return j; };
 
+/** Lets the vendor's name travel between its row and its page. Only one element may hold the name. */
+const nameRow = (id: string) => document.querySelectorAll<HTMLElement>('[data-row]').forEach((e) => { e.style.viewTransitionName = e.dataset.row === id ? 'vendor' : ''; });
+
 export default function Page() {
   const [s, setS] = useState<State | null>(null), [view, setView] = useState<View>({ v: 'list', filter: 'All' }), [live, setLive] = useState<Live | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [tour, setTour] = useState(false);
   const running = useRef(false);
-  const load = useCallback(async () => { const r = await api('/api/state', { cache: 'no-store' }); if (!r.ok) throw new Error('Could not load the vendors. Check the database settings.'); setS(await r.json()); }, []);
+  const shown = useRef(false);
+  const load = useCallback(async (also?: () => void) => { const r = await api('/api/state', { cache: 'no-store' }); if (!r.ok) throw new Error('Could not load the vendors. Check the database settings.'); const next = await r.json(), first = !shown.current; shown.current = true; const put = () => { setS(next); also?.(); }; if (first) put(); else await smooth(put, 'soft'); }, []);
   useEffect(() => { load().catch((e) => setErr(e.message)); }, [load]);
-  const go = (v: View) => { setErr(''); setView(v); window.scrollTo(0, 0); history.replaceState(null, '', v.v === 'home' ? '#home' : location.pathname); };
-  useEffect(() => { if (location.hash === '#home') setView({ v: 'home' }); }, []);
+  const go = (v: View) => { setErr(''); const away = view.v !== v.v; nameRow(v.v === 'case' ? v.id : ''); smooth(() => setView(v), away ? 'screen' : 'soft', () => { window.scrollTo(0, 0); nameRow(view.v === 'case' ? view.id : ''); }); history.replaceState(null, '', v.v === 'home' ? '#home' : location.pathname); };
+  useEffect(() => { const see = () => { if (location.hash === '#home') setView({ v: 'home' }); }; see(); window.addEventListener('hashchange', see); return () => window.removeEventListener('hashchange', see); }, []);
   const attempt = async (f: () => Promise<unknown>) => { setErr(''); setBusy(true); try { await f(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
 
   const run = (url: string, init: RequestInit) => attempt(async () => {
@@ -48,7 +53,7 @@ export default function Page() {
           if (e.t === 'start') { setLive({ id: e.id, form: e.form, findings: [], docs: [], working: 'Receive' }); go({ v: 'case', id: e.id }); }
           if (e.t === 'working') setLive((x) => x && { ...x, working: e.stage });
           if (e.t === 'stage') setLive((x) => x && { ...x, findings: [...x.findings, ...e.findings], docs: e.docs || x.docs });
-          if (e.t === 'done') { await load(); setLive(null); }
+          if (e.t === 'done') await load(() => setLive(null));
           if (e.t === 'error') throw new Error(e.message);
         }
         if (done) break;
@@ -70,7 +75,7 @@ export default function Page() {
     </header>
     {err && <p className="err" role="alert">{err}</p>}
     {view.v === 'home' && <Home open={() => go({ v: 'list', filter: 'All' })} tour={() => { go({ v: 'list', filter: 'All' }); setTour(true); }} />}
-    {view.v === 'list' && <List s={s} filter={view.filter} pick={(filter) => setView({ v: 'list', filter })} open={(id) => go({ v: 'case', id })} />}
+    {view.v === 'list' && <List s={s} filter={view.filter} pick={(filter) => smooth(() => setView({ v: 'list', filter }), 'soft')} open={(id) => go({ v: 'case', id })} />}
     {view.v === 'case' && (live || current) && <Case key={view.id + (current?.updatedAt || '')} s={s} live={live} c={live ? undefined : current} busy={busy} openDoc={(slot) => go({ v: 'doc', id: view.id, slot })} attempt={attempt} reload={load} run={run} runSample={runSample} />}
     {view.v === 'doc' && current && <Doc c={current} slot={view.slot} go={go} />}
     {view.v === 'new' && <New key={view.at || 0} mock={view.mock} s={s} busy={busy} run={run} runSample={runSample} />}
@@ -85,7 +90,7 @@ function List({ s, filter, pick, open }: { s: State; filter: Status | 'All'; pic
   return <main className="wrap"><h2 className="big">Dashboard</h2>
     <div className="tiles" role="group" aria-label="Show vendors by status">{(['All', ...FILTERS] as const).map((k) => <button key={k} className="tile" aria-pressed={filter === k} onClick={() => pick(k)}><span>{k !== 'All' && <i className="dot" style={{ background: TILE[k] }} />}{k === 'All' ? 'All vendors' : k}</span><b>{k === 'All' ? s.cases.length : n((c) => c.decision.status === k)}</b></button>)}</div>
     <div className="tbl"><table className="wide"><thead><tr><th style={{ width: '24%' }}>Vendor</th><th style={{ width: '16%' }}>Status</th><th>Reason</th><th style={{ width: '17%' }}>Decided by</th><th style={{ width: '13%' }}>Checked</th></tr></thead><tbody>
-      {rows.map((c) => <tr key={c.id}><th scope="row"><button className="link" onClick={() => open(c.id)}>{c.form.name}</button></th><td><span className="pill" style={{ background: PILL[c.decision.status][0], color: PILL[c.decision.status][1] }}>{c.decision.status}</span></td><td>{c.decision.reason}</td><td>{c.decision.by}</td><td className="muted">{new Date(c.updatedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td></tr>)}
+      {rows.map((c) => <tr key={c.id}><th scope="row"><button className="link" data-row={c.id} onClick={() => open(c.id)}>{c.form.name}</button></th><td><span className="pill" style={{ background: PILL[c.decision.status][0], color: PILL[c.decision.status][1] }}>{c.decision.status}</span></td><td>{c.decision.reason}</td><td>{c.decision.by}</td><td className="muted">{new Date(c.updatedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td></tr>)}
     </tbody></table></div>
     {!rows.length && <p className="muted" style={{ marginTop: 16 }}>No vendors here right now.</p>}
     <p className="muted small" style={{ marginTop: 16 }}>{n((c) => c.decision.status === 'Approved' && c.decision.by.startsWith('Rule'))} approved by a rule, {n((c) => !!c.decision.owner)} waiting on someone. Documents read using: {s.mode.reader}. Saved in: {s.mode.store}. All vendors are made up.</p></main>;
@@ -110,8 +115,8 @@ function Case({ s, live, c, busy, openDoc, attempt, reload, run, runSample }: Ca
     else if (d.owner === 'Vendor' && !c.human) tail.push({ title: 'Asked the vendor', detail: 'The message lists exactly what is needed.', color: DOT.vendor });
   }
   const sample = s.samples.find((x) => x.key === c?.sample);
-  return <div className="wrap cols"><main>
-    <div className="row" style={{ gap: '4px 14px' }}><h2 className="big">{form.name}</h2><Pill s={live ? 'Checking' : d!.status} />{c && c.round > 1 && <span className="muted">Round {c.round}</span>}{canReply && <button className="btn" style={{ marginLeft: 'auto' }} disabled={busy} onClick={openReply}>Add vendor reply</button>}</div>
+  return <div className={live ? 'wrap cols live' : 'wrap cols'}><main>
+    <div className="row" style={{ gap: '4px 14px' }}><h2 className="big" style={{ viewTransitionName: 'vendor' }}>{form.name}</h2><Pill s={live ? 'Checking' : d!.status} />{c && c.round > 1 && <span className="muted">Round {c.round}</span>}{canReply && <button className="btn" style={{ marginLeft: 'auto' }} disabled={busy} onClick={openReply}>Add vendor reply</button>}</div>
     <p className="muted">{live ? 'Checking this vendor now.' : `${d!.reason.replace(/\.$/, '')}. ${d!.by}.`}</p>
     <ol className="stages">{STAGES.map((st, i) => { const stop = i < at && (st === 'Decide' ? !!d?.owner : trouble(st)), k = i > at ? '' : i === at ? 'now' : stop ? 'stop' : 'done'; return <li key={st} className={k}><b>{st}</b>{i > at ? 'Waiting' : i === at ? 'Working' : stop ? (st === 'Decide' ? `With ${d!.owner}` : 'Found a problem') : 'Done'}</li>; })}</ol>
     <ol>

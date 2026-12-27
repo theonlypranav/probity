@@ -4,7 +4,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}bu
 :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 a{color:var(--brand)}h1,h2,h3,p,ol,ul,dl,dd,figure{margin:0}ol,ul{padding:0;list-style:none}
 .top{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:8px 32px;background:#fff;border-bottom:1px solid var(--line)}
-.top h1{font-size:20px;margin-right:18px}.top nav{display:flex}.tab{min-height:44px;padding:0 10px;border:0;border-bottom:2px solid transparent;background:none;color:var(--mute);font-size:14px;font-weight:600}.tab[aria-pressed=true]{color:var(--ink);border-color:var(--brand)}
+.top h1{font-size:20px;margin-right:18px}.top nav{display:flex}.tab{position:relative;min-height:44px;padding:0 10px;border:0;background:none;color:var(--mute);font-size:14px;font-weight:600}.tab[aria-pressed=true]{color:var(--ink)}.tab[aria-pressed=true]::after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--brand);view-transition-name:tabline}
 .right{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
 .btn{min-height:44px;padding:0 18px;border:1px solid #9a9aa6;border-radius:6px;background:#fff;font-weight:600}.btn.main{border-color:var(--brand);background:var(--brand);color:#fff}.btn.quiet{border-color:transparent;background:none;color:var(--mute)}.btn.danger{border-color:#c98a84;color:var(--bad)}
 .link{min-height:32px;padding:0;border:0;background:none;color:var(--brand);font-weight:600;text-align:left}
@@ -14,8 +14,8 @@ a{color:var(--brand)}h1,h2,h3,p,ol,ul,dl,dd,figure{margin:0}ol,ul{padding:0;list
 .pill{padding:4px 12px;border-radius:5px;font-size:14px;font-weight:600}
 .stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;margin:20px 0 24px}.stages li{border-top:4px solid var(--line);padding-top:6px;font-size:13px;color:var(--mute)}.stages b{display:block;color:var(--ink);font-weight:600}
 .stages .done{border-color:#1f8a5b}.stages .now{border-color:var(--brand)}.stages .stop{border-color:#c76a00}
-.ev{display:grid;grid-template-columns:14px minmax(0,1fr);gap:14px;animation:in .25s ease-out}.ev>span{display:flex;flex-direction:column;align-items:center}.dot{width:12px;height:12px;margin-top:5px;border-radius:50%}.rail{flex:1;width:2px;background:var(--line)}.ev:last-child .rail{background:none}.ev>div{padding-bottom:16px}.ev h3{font-size:16px;font-weight:600}
-@keyframes in{from{transform:translateY(6px)}}@media (prefers-reduced-motion:reduce){.ev{animation:none}}
+.ev{display:grid;grid-template-columns:14px minmax(0,1fr);gap:14px}.live .ev{animation:in .3s ease-out}.ev>span{display:flex;flex-direction:column;align-items:center}.dot{width:12px;height:12px;margin-top:5px;border-radius:50%}.rail{flex:1;width:2px;background:var(--line)}.ev:last-child .rail{background:none}.ev>div{padding-bottom:16px}.ev h3{font-size:16px;font-weight:600}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}@media (prefers-reduced-motion:reduce){.live .ev,.screen img{animation:none}}
 .said{margin:4px 0 6px;padding:10px 12px;border-radius:6px;background:#edeafc;white-space:pre-line;overflow-wrap:anywhere}#reply{scroll-margin-top:84px}
 .why{margin-top:2px;padding:10px 12px;background:#f0f0f5;border-radius:6px;font-size:14px}
 .file{min-height:36px;padding:0 12px;border:0;border-radius:5px;background:#eaeaf0;font-size:13px;font-weight:500}
@@ -60,3 +60,13 @@ td .pill{display:inline-block;padding:2px 10px;font-size:13px;white-space:nowrap
 .how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:48px;max-width:1440px;margin:0 auto;padding:56px 32px 72px}.how h3{font-size:44px;font-weight:700;font-stretch:75%;letter-spacing:-.02em;line-height:1.05;margin-bottom:10px}.how p{max-width:38ch;font-size:16px;color:var(--soft)}
 @media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr);gap:28px}.pitch{display:contents}.screen{order:1}.tales{order:2;margin:0}.how{gap:28px}.how h3{font-size:36px}}
 @media(max-width:640px){.hero{padding:22px 16px 40px}.how{grid-template-columns:minmax(0,1fr)}.hero h2{font-size:21vw;white-space:normal;line-height:.88}.how{padding:40px 16px 56px}.onhero .right{display:none}}
+
+/* Moving between screens: the bar and walkthrough stay still, the page changes under them. */
+.top{view-transition-name:top}.tour{view-transition-name:tour}
+.btn,.tile,.tab,.tales button,.pick,.seg button{transition:background-color .16s,border-color .16s,color .16s}
+.stages li{transition:border-color .3s}.screen img{animation:show .35s ease-out}
+@keyframes show{from{opacity:0}}@keyframes hide{to{opacity:0}}@keyframes arrive{from{opacity:0;transform:translateY(14px)}}
+::view-transition-group(*){animation-duration:.32s;animation-timing-function:cubic-bezier(.2,.7,.2,1)}
+::view-transition-group(top){z-index:2}::view-transition-group(tabline){z-index:3}::view-transition-group(tour){z-index:4}::view-transition-group(vendor){z-index:1}
+::view-transition-old(root){animation:hide .14s ease-in both}::view-transition-new(root){animation:arrive .32s cubic-bezier(.2,.7,.2,1) .08s both}
+[data-move=soft]::view-transition-old(root){animation:hide .22s ease both}[data-move=soft]::view-transition-new(root){animation:show .22s ease both}
