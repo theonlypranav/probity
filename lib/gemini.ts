@@ -1,7 +1,7 @@
 /** A thin Gemini client. The key stays on the server. */
 export const hasGemini = () => !!process.env.GEMINI_API_KEY;
 /** The first model is used. The others are tried if it is busy, over its limit or retired. */
-const MODELS = () => [...new Set([process.env.GEMINI_MODEL, 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'].filter(Boolean))] as string[];
+const MODELS = () => [...new Set([process.env.GEMINI_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'].filter(Boolean))] as string[];
 
 export type Part = { text: string } | { inline_data: { mime_type: string; data: string } };
 

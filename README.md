@@ -49,7 +49,7 @@ Needs Node 20.9 or newer.
 Open http://localhost:3000. With no key it reads PDFs that contain text. Put `GEMINI_API_KEY=...` in a file named `.env.local` to turn on AI reading.
 
 ## Put it on Vercel
-1. Create an API key in [Google AI Studio](https://aistudio.google.com/apikey) and set a spending limit on it.
+1. Create a free API key in [Google AI Studio](https://aistudio.google.com/apikey). Do not turn on billing. Use made-up documents only, because Google may use free-tier content to improve its products.
 2. [Import this repository into Vercel](https://vercel.com/new/import?s=https://github.com/theonlypranav/probity). Keep the default settings.
 3. Add one environment variable, `GEMINI_API_KEY`, and deploy.
 4. Open the link in a private window. The bottom of the dashboard must say **Gemini**.
