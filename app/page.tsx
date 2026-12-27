@@ -6,6 +6,7 @@ import { clean, panInGst } from '@/lib/ids';
 import { MOCKS, mockFile } from '@/lib/mock';
 import type { Change } from '@/lib/impact';
 import { RECOMMENDED, type DraftRule } from '@/lib/instruct';
+import { Home } from './home';
 import { Tour } from './tour';
 import { sameName, samePerson } from '@/lib/names';
 import { COUNTRY_LABEL, SLOT_LABEL, TYPE_LABEL } from '@/lib/types';
@@ -14,7 +15,7 @@ import type { DocReading, Finding, Rule, Slot, Status, VendorCase, VendorForm } 
 type Results = { brokenTried: number; wronglyApproved: number; goodTried: number; goodApproved: number; bad: { problem: string; tried: number; wronglyApproved: number }[]; good: { difference: string; tried: number; approved: number }[] };
 type State = { cases: VendorCase[]; rules: Rule[]; samples: { key: string; hint: string; live: boolean; name: string; hasFix: boolean }[]; mode: { reader: string; store: string }; results: Results };
 type Live = { id: string; form: VendorForm; findings: Finding[]; docs: DocReading[]; working: string };
-type View = { v: 'list'; filter: Status | 'All' } | { v: 'case'; id: string } | { v: 'doc'; id: string; slot: Slot } | { v: 'new'; mock?: string; at?: number } | { v: 'rules' } | { v: 'tests' };
+type View = { v: 'home' } | { v: 'list'; filter: Status | 'All' } | { v: 'case'; id: string } | { v: 'doc'; id: string; slot: Slot } | { v: 'new'; mock?: string; at?: number } | { v: 'rules' } | { v: 'tests' };
 
 const PILL: Record<string, [string, string]> = { Approved: ['#e0f2e8', '#14683f'], Pending: ['#fff0dc', '#8a4300'], 'Needs attention': ['#ffe3bc', '#8a4300'], Rejected: ['#fbe6e3', '#8f1d15'], Checking: ['#e8e3ff', '#35209a'] };
 const TILE: Record<Status, string> = { 'Needs attention': '#e08a00', Pending: '#8a8a96', Approved: '#1f8a5b', Rejected: '#b3261e' };
@@ -29,7 +30,8 @@ export default function Page() {
   const running = useRef(false);
   const load = useCallback(async () => { const r = await api('/api/state', { cache: 'no-store' }); if (!r.ok) throw new Error('Could not load the vendors. Check the database settings.'); setS(await r.json()); }, []);
   useEffect(() => { load().catch((e) => setErr(e.message)); }, [load]);
-  const go = (v: View) => { setErr(''); setView(v); window.scrollTo(0, 0); };
+  const go = (v: View) => { setErr(''); setView(v); window.scrollTo(0, 0); history.replaceState(null, '', v.v === 'home' ? '#home' : location.pathname); };
+  useEffect(() => { if (location.hash === '#home') setView({ v: 'home' }); }, []);
   const attempt = async (f: () => Promise<unknown>) => { setErr(''); setBusy(true); try { await f(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
 
   const run = (url: string, init: RequestInit) => attempt(async () => {
@@ -62,11 +64,12 @@ export default function Page() {
   const current = view.v === 'case' || view.v === 'doc' ? s.cases.find((c) => c.id === view.id) : undefined;
 
   return <>
-    <header className="top"><h1>Probity</h1>
+    <header className={view.v === 'home' ? 'top onhero' : 'top'}><h1><button className="logo" aria-label="Probity home" onClick={() => go({ v: 'home' })}>Probity</button></h1>
       <nav><Tab on={view.v === 'list' || view.v === 'case' || view.v === 'doc'} to={{ v: 'list', filter: 'All' }}>Dashboard</Tab><Tab on={view.v === 'rules'} to={{ v: 'rules' }}>Rulebook</Tab><Tab on={view.v === 'tests'} to={{ v: 'tests' }}>Test results</Tab></nav>
-      <span className="right"><button className="btn quiet" disabled={busy || tour} onClick={() => attempt(reset)}>Reset demo</button><button className="btn" disabled={busy || tour} onClick={() => setTour(true)}><i className="play" aria-hidden="true" />Walk me through</button><button className="btn main" disabled={busy} onClick={() => go({ v: 'new' })}>Check a vendor</button></span>
+      <span className="right">{view.v === 'home' ? <button className="btn go" onClick={() => go({ v: 'list', filter: 'All' })}>Open the app</button> : <><button className="btn quiet" disabled={busy || tour} onClick={() => attempt(reset)}>Reset demo</button><button className="btn" disabled={busy || tour} onClick={() => setTour(true)}><i className="play" aria-hidden="true" />Walk me through</button><button className="btn main" disabled={busy} onClick={() => go({ v: 'new' })}>Check a vendor</button></>}</span>
     </header>
     {err && <p className="err" role="alert">{err}</p>}
+    {view.v === 'home' && <Home open={() => go({ v: 'list', filter: 'All' })} tour={() => { go({ v: 'list', filter: 'All' }); setTour(true); }} />}
     {view.v === 'list' && <List s={s} filter={view.filter} pick={(filter) => setView({ v: 'list', filter })} open={(id) => go({ v: 'case', id })} />}
     {view.v === 'case' && (live || current) && <Case key={view.id + (current?.updatedAt || '')} s={s} live={live} c={live ? undefined : current} busy={busy} openDoc={(slot) => go({ v: 'doc', id: view.id, slot })} attempt={attempt} reload={load} run={run} runSample={runSample} />}
     {view.v === 'doc' && current && <Doc c={current} slot={view.slot} go={go} />}

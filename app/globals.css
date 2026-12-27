@@ -1,5 +1,5 @@
 :root{--ink:#1b1b22;--soft:#4b4b55;--mute:#5c5c66;--line:#dcdce2;--bg:#fafafc;--brand:#4b2bd6;--ok:#14683f;--warn:#8a4300;--bad:#8f1d15}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 'Instrument Sans',system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 'Instrument Sans Variable',system-ui,sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 a{color:var(--brand)}h1,h2,h3,p,ol,ul,dl,dd,figure{margin:0}ol,ul{padding:0;list-style:none}
@@ -45,3 +45,18 @@ td .pill{display:inline-block;padding:2px 10px;font-size:13px;white-space:nowrap
 .spot{outline:3px solid #e08a00!important;outline-offset:4px}
 @media(max-width:900px){.split{grid-template-columns:minmax(0,1fr)}.preview{position:static}}
 @media(max-width:640px){.top{gap:0 4px;padding-top:4px}.top h1{margin-right:2px;font-size:18px}.tab{padding:0 7px;font-size:13px}.right{margin-left:0;gap:6px;flex-wrap:nowrap}.top .btn{min-height:40px;padding:0 9px;font-size:13px;white-space:nowrap}.tour{right:16px;bottom:16px}.files .f{grid-template-columns:minmax(0,1fr)}.top,.wrap{padding-left:16px;padding-right:16px}.card{margin-left:0}}
+
+.logo{min-height:44px;padding:0 4px;margin-left:-4px;border:0;background:none;font-weight:700}
+.top.onhero{background:var(--brand);border-color:transparent;color:#fff}.onhero .tab{color:#ddd5ff}.onhero .tab:hover{color:#fff}
+.home{--gold:#ffc23d;overflow-x:clip}.home :focus-visible,.onhero :focus-visible{outline-color:#fff}
+.btn.go{border-color:#ffc23d;background:#ffc23d;color:#1b1b22;font-weight:700}.btn.go:hover{background:#ffd06a}.btn.ghost{border-color:#a695f2;background:none;color:#fff}.btn.ghost:hover{border-color:#fff}.ghost .play{border-left-color:#fff}
+.hero{position:relative;overflow:hidden;padding:18px 32px 56px;background:var(--brand);color:#fff}.hero>*{position:relative;max-width:1376px;margin-left:auto;margin-right:auto}
+.hero .guil{position:absolute;left:-330px;bottom:-560px;width:1120px;max-width:none;fill:none;stroke:#8b74ef;stroke-width:.7;opacity:.36;pointer-events:none}
+.hero h2{font-size:min(calc((100vw - 64px)/8.5),162px);font-weight:700;font-stretch:75%;line-height:.95;letter-spacing:-.035em;white-space:nowrap}
+.stage{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:48px;margin-top:26px;align-items:start}
+.pitch{display:flex;flex-direction:column;gap:22px}.pitch>p{font-size:19px;line-height:1.45}.pitch .btn{min-height:48px}
+.tales{display:flex;flex-direction:column;margin-top:6px}.tales button{display:flex;flex-direction:column;gap:2px;padding:13px 0 13px 16px;border:0;border-left:3px solid #7a62e6;background:none;color:#ddd5ff;text-align:left}.tales b{font-size:17px;font-weight:600}.tales span{font-size:14px}.tales button:hover{color:#fff}.tales button[aria-pressed=true]{border-color:var(--gold);color:#fff}
+.screen img{display:block;width:100%;height:auto;border-radius:10px;background:#fafafc;box-shadow:0 30px 70px rgba(20,5,90,.5)}.screen figcaption{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:14px;color:#ddd5ff}.screen figcaption button{min-height:44px;padding:0 4px;border:0;background:none;color:#fff;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:48px;max-width:1440px;margin:0 auto;padding:56px 32px 72px}.how h3{font-size:44px;font-weight:700;font-stretch:75%;letter-spacing:-.02em;line-height:1.05;margin-bottom:10px}.how p{max-width:38ch;font-size:16px;color:var(--soft)}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr);gap:28px}.pitch{display:contents}.screen{order:1}.tales{order:2;margin:0}.how{gap:28px}.how h3{font-size:36px}}
+@media(max-width:640px){.hero{padding:22px 16px 40px}.how{grid-template-columns:minmax(0,1fr)}.hero h2{font-size:21vw;white-space:normal;line-height:.88}.how{padding:40px 16px 56px}.onhero .right{display:none}}

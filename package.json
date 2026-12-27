@@ -13,6 +13,7 @@
     "samples": "python3 scripts/make_samples.py && python3 scripts/make_packs.py"
   },
   "dependencies": {
+    "@fontsource-variable/instrument-sans": "^6.0.0",
     "@supabase/supabase-js": "^2.121.0",
     "next": "^16.5.3",
     "react": "^19.3.1",

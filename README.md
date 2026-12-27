@@ -4,6 +4,8 @@
 
 **[Open the live demo, with Gemini](https://probity-dusky.vercel.app)** · [Browser-only copy, no AI](https://theonlypranav.github.io/probity/) · [Download test documents](https://probity-dusky.vercel.app/packs/probity-test-documents.zip) · [Process map and assumptions](docs/process-map.md)
 
+![Probity checks a clean vendor and approves it](public/clips/clean.gif)
+
 Built for Zamp's AI Solutions Analyst case study, problem PS-2: vendor onboarding, from submission to approval.
 
 ## The case study
