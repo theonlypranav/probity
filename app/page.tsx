@@ -100,7 +100,8 @@ type CaseProps = { s: State; live: Live | null; c?: VendorCase; busy: boolean; o
 function Case({ s, live, c, busy, openDoc, attempt, reload, run, runSample }: CaseProps) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const form = (live || c)!.form, findings = (live || c)!.findings, docs = (live || c)!.docs, d = c?.decision;
-  const [reply, setReply] = useState(false), canReply = !!c && d?.status !== 'Rejected', showReply = canReply && (reply || d?.owner === 'Vendor');
+  const [reply, setReply] = useState<boolean | null>(null), canReply = !!c && d?.status !== 'Rejected', showReply = canReply && (reply ?? d?.owner === 'Vendor');
+  const closeReply = () => { smooth(() => setReply(false), 'soft', () => document.getElementById('add-reply')?.focus({ preventScroll: true })); };
   const openReply = () => { setReply(true); setTimeout(() => { const el = document.getElementById('reply'); el?.scrollIntoView({ block: 'start' }); el?.querySelector('textarea')?.focus({ preventScroll: true }); }, 50); };
   const at = live ? STAGES.indexOf(live.working) : 6;
   const trouble = (st: string) => findings.some((f) => f.stage === st && !['pass', 'note'].includes(f.severity));
@@ -116,7 +117,7 @@ function Case({ s, live, c, busy, openDoc, attempt, reload, run, runSample }: Ca
   }
   const sample = s.samples.find((x) => x.key === c?.sample);
   return <div className={live ? 'wrap cols live' : 'wrap cols'}><main>
-    <div className="row" style={{ gap: '4px 14px' }}><h2 className="big" style={{ viewTransitionName: 'vendor' }}>{form.name}</h2><Pill s={live ? 'Checking' : d!.status} />{c && c.round > 1 && <span className="muted">Round {c.round}</span>}{canReply && <button className="btn" style={{ marginLeft: 'auto' }} disabled={busy} onClick={openReply}>Add vendor reply</button>}</div>
+    <div className="row" style={{ gap: '4px 14px' }}><h2 className="big" style={{ viewTransitionName: 'vendor' }}>{form.name}</h2><Pill s={live ? 'Checking' : d!.status} />{c && c.round > 1 && <span className="muted">Round {c.round}</span>}{canReply && <button className="btn" style={{ marginLeft: 'auto' }} id="add-reply" disabled={busy} onClick={openReply}>Add vendor reply</button>}</div>
     <p className="muted">{live ? 'Checking this vendor now.' : `${d!.reason.replace(/\.$/, '')}. ${d!.by}.`}</p>
     <ol className="stages">{STAGES.map((st, i) => { const stop = i < at && (st === 'Decide' ? !!d?.owner : trouble(st)), k = i > at ? '' : i === at ? 'now' : stop ? 'stop' : 'done'; return <li key={st} className={k}><b>{st}</b>{i > at ? 'Waiting' : i === at ? 'Working' : stop ? (st === 'Decide' ? `With ${d!.owner}` : 'Found a problem') : 'Done'}</li>; })}</ol>
     <ol>
@@ -128,7 +129,7 @@ function Case({ s, live, c, busy, openDoc, attempt, reload, run, runSample }: Ca
     </ol>
     {c && d?.owner === 'Finance' && <Ask c={c} busy={busy} attempt={attempt} reload={reload} rules={s.rules} />}
     {c && d?.owner === 'Risk' && <section className="card plain"><h3>Risk decides</h3><p>Ask the bank to confirm the account, using the message on this page. Reject only if fraud is confirmed.</p>{!canClear(c) && <p>This cannot be cleared while the check still fails. If the vendor sends something new, press Add vendor reply.</p>}<div className="row">{canClear(c) && <button className="btn main" disabled={busy} onClick={() => attempt(async () => { await post(`/api/cases/${c.id}`, { kind: 'clear' }); await reload(); })}>Confirmed safe, clear this</button>}<button className="btn danger" disabled={busy} onClick={() => attempt(async () => { await post(`/api/cases/${c.id}`, { kind: 'reject' }); await reload(); })}>Fraud confirmed, reject</button></div></section>}
-    {c && showReply && <Resubmit c={c} busy={busy} run={run} hasFix={!!sample?.hasFix && c.round === 1 && d?.owner === 'Vendor'} />}
+    {c && showReply && <Resubmit close={closeReply} c={c} busy={busy} run={run} hasFix={!!sample?.hasFix && c.round === 1 && d?.owner === 'Vendor'} />}
     {c?.settledByRule && d?.status === 'Approved' && <section className="card good"><h3>Rule {c.settledByRule} is live. Test it on similar vendors.</h3><div className="row">{s.samples.filter((x) => ['ravi', 'kiran'].includes(x.key) && x.key !== c.sample).map((x) => <button key={x.key} className="btn" disabled={busy} onClick={() => runSample(x.key)}>{x.name}: {x.hint[0].toLowerCase() + x.hint.slice(1)}</button>)}</div></section>}
   </main><aside>
     <div><h3>Details</h3><dl className="kv" style={{ marginTop: 8 }}>{[['Type', TYPE_LABEL[form.type]], ['Country', COUNTRY_LABEL[form.country]], ['PAN', form.pan || 'Not given'], ['Tax ID', form.taxId || 'Not given'], ['Account', form.account ? `Ends in ${clean(form.account).slice(-4)}` : 'Not given'], ['Account holder', docs.find((x) => x.slot === 'bank')?.fields.holder || 'Not read'], ['Yearly spend', rupees(form.spend)]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div>
@@ -175,13 +176,13 @@ function Fields({ f }: { f?: VendorForm }) {
 /** Splits a form into its typed details and its files. File inputs are named doc-pan, doc-gst and doc-bank. */
 const pack = (el: HTMLFormElement) => { const out = new FormData(), form: Record<string, string> = {}; for (const [k, v] of new FormData(el)) { if (typeof v === 'string') form[k] = v; else if (v.size) out.set(k.replace('doc-', ''), v); } out.set('form', JSON.stringify(form)); return out; };
 
-function Resubmit({ c, busy, run, hasFix }: { c: VendorCase; busy: boolean; run: CaseProps['run']; hasFix: boolean }) {
+function Resubmit({ c, busy, run, hasFix, close }: { close: () => void; c: VendorCase; busy: boolean; run: CaseProps['run']; hasFix: boolean }) {
   const url = `/api/cases/${c.id}/resubmit`;
   const fixMock = c.round === 1 && c.decision.owner === 'Vendor' && c.form.name === 'Coastal Marine Tools' ? async () => { const fd = new FormData(); fd.set('form', '{}'); fd.set('bank', await mockFile('5-wrong-document', 'corrected-cheque')); await run(url, { body: fd }); } : null;
-  return <section className="card plain" id="reply"><h3>Vendor reply</h3><p>Add only what they sent. This case continues, and everything else is kept.{c.decision.status === 'Approved' && ' New bank details on an approved vendor go to Risk first.'}{c.decision.owner === 'Risk' && ' Risk still has to clear its concern.'}</p>
+  return <section className="card plain" id="reply"><div className="row" style={{ justifyContent: 'space-between' }}><h3>Vendor reply</h3><button type="button" className="shut" aria-label="Close vendor reply" onClick={close}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></button></div><p>Add only what they sent. This case continues, and everything else is kept.{c.decision.status === 'Approved' && ' New bank details on an approved vendor go to Risk first.'}{c.decision.owner === 'Risk' && ' Risk still has to clear its concern.'}</p>
     {hasFix && <div><button className="btn main" disabled={busy} onClick={() => run(url, { headers: { 'content-type': 'application/json' }, body: '{}' })}>Use the sample correction</button></div>}
     {fixMock && <div><button className="btn main" disabled={busy} onClick={fixMock}>Use the mock corrected cheque</button></div>}
-    <form style={{ display: 'flex', flexDirection: 'column', gap: 14 }} onSubmit={(e) => { e.preventDefault(); const el = e.currentTarget, fd = pack(el); fd.set('message', (el.elements.namedItem('message') as HTMLTextAreaElement).value); run(url, { body: fd }); }}><label className="f">What they said (optional)<textarea name="message" rows={3} maxLength={1000} placeholder="Example: we moved our account to a new branch, so the IFSC has changed" /></label><Files /><details><summary>Correct the form details</summary><div style={{ marginTop: 12 }}><Fields f={c.form} /></div></details><div><button className="btn" disabled={busy}>Save and check again</button></div></form></section>;
+    <form style={{ display: 'flex', flexDirection: 'column', gap: 14 }} onSubmit={(e) => { e.preventDefault(); const el = e.currentTarget, fd = pack(el); fd.set('message', (el.elements.namedItem('message') as HTMLTextAreaElement).value); run(url, { body: fd }); }}><label className="f">What they said (optional)<textarea name="message" rows={3} maxLength={1000} placeholder="Example: we moved our account to a new branch, so the IFSC has changed" /></label><Files /><details><summary>Correct the form details</summary><div style={{ marginTop: 12 }}><Fields f={c.form} /></div></details><div><button className="btn" disabled={busy}>Save and check again</button> <button type="button" className="btn quiet" onClick={close}>Cancel</button></div></form></section>;
 }
 
 type Sheet = 'form' | Slot;

@@ -16,7 +16,7 @@ a{color:var(--brand)}h1,h2,h3,p,ol,ul,dl,dd,figure{margin:0}ol,ul{padding:0;list
 .stages .done{border-color:#1f8a5b}.stages .now{border-color:var(--brand)}.stages .stop{border-color:#c76a00}
 .ev{display:grid;grid-template-columns:14px minmax(0,1fr);gap:14px}.live .ev{animation:in .3s ease-out}.ev>span{display:flex;flex-direction:column;align-items:center}.dot{width:12px;height:12px;margin-top:5px;border-radius:50%}.rail{flex:1;width:2px;background:var(--line)}.ev:last-child .rail{background:none}.ev>div{padding-bottom:16px}.ev h3{font-size:16px;font-weight:600}
 @keyframes in{from{opacity:0;transform:translateY(8px)}}@media (prefers-reduced-motion:reduce){.live .ev,.screen img{animation:none}}
-.said{margin:4px 0 6px;padding:10px 12px;border-radius:6px;background:#edeafc;white-space:pre-line;overflow-wrap:anywhere}#reply{scroll-margin-top:84px}
+.said{margin:4px 0 6px;padding:10px 12px;border-radius:6px;background:#edeafc;white-space:pre-line;overflow-wrap:anywhere}#reply{scroll-margin-top:84px}.shut{display:grid;place-items:center;width:40px;height:40px;margin:-8px -8px -8px 0;border:0;border-radius:6px;background:none;color:var(--mute)}.shut:hover{background:#dfdfe7;color:var(--ink)}
 .why{margin-top:2px;padding:10px 12px;background:#f0f0f5;border-radius:6px;font-size:14px}
 .file{min-height:36px;padding:0 12px;border:0;border-radius:5px;background:#eaeaf0;font-size:13px;font-weight:500}
 .card{margin-left:28px;padding:20px;border-radius:8px;display:flex;flex-direction:column;gap:12px}.ask{background:#fff4e0}.good{background:#e4f3eb}.plain{background:#efeff4}.card h3{font-size:17px}
