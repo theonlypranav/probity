@@ -20,6 +20,7 @@ function persist() {
 
 const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SECRET_KEY;
 const db: SupabaseClient | null = url && key ? createClient(url, key, { auth: { persistSession: false } }) : null;
+export const hasDb = !!db;
 export const storeName = db ? 'Supabase' : browser ? 'this browser only' : 'memory';
 const ok = <T,>(r: { data: T; error: { message: string } | null }) => { if (r.error) throw new Error(`Database: ${r.error.message}`); return r.data; };
 

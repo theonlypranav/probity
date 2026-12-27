@@ -31,15 +31,14 @@ When no rule covers a case, Finance answers in plain English, sees which vendors
 2. Pick a ready-made vendor, or download the test documents and upload a folder. `registration-form.pdf` fills in the details.
 3. `START-HERE.pdf` lists the result to expect for each folder.
 
-## Two versions
-| | GitHub Pages demo | With a server |
-|---|---|---|
-| Rules, live stages, dashboard, instructions | Yes | Yes |
-| Reads PDFs that contain text | Yes | Yes |
-| Reads scans and photos with Gemini | No | Yes, with a key |
-| Vendors are saved | In your browser only | In Supabase |
+## Where it can run
+| | GitHub Pages | Vercel with a Gemini key | Vercel with Gemini and Supabase |
+|---|---|---|---|
+| Rules, live stages, dashboard, instructions | Yes | Yes | Yes |
+| Reads scans and photos with AI | No | Yes | Yes |
+| Vendors are saved | In your browser | In your browser | In a shared database |
 
-GitHub Pages cannot run a server or keep a key secret, so the public demo runs in your browser and nothing you upload leaves it.
+GitHub Pages cannot keep a key secret, so it reads only PDFs that contain text.
 
 ## Run it on your computer
 Needs Node 20.9 or newer.
@@ -47,20 +46,15 @@ Needs Node 20.9 or newer.
     npm install
     npm run dev
 
-Open http://localhost:3000. With no keys it reads PDFs that contain text and keeps data in memory.
+Open http://localhost:3000. With no key it reads PDFs that contain text. Put `GEMINI_API_KEY=...` in a file named `.env.local` to turn on AI reading.
 
-## Put the full version online
-1. **Supabase:** create a project. Open SQL Editor, paste `supabase/schema.sql` and run it. From the API settings copy the project URL and a secret (server) key.
-2. **Gemini:** create an API key in Google AI Studio.
-3. **GitHub:** push this folder to a repository. `.gitignore` keeps keys out.
-4. **Vercel:** import the repository and add these environment variables, then deploy:
-   - `GEMINI_API_KEY`
-   - `SUPABASE_URL`
-   - `SUPABASE_SECRET_KEY`
-   - `GEMINI_MODEL` (optional, defaults to `gemini-3.5-flash`)
-5. Open the link in a private window. The bottom of the dashboard must say **Gemini** and **Supabase**. Press **Reset demo** and run every test vendor once.
+## Put it on Vercel
+1. Create an API key in [Google AI Studio](https://aistudio.google.com/apikey) and set a spending limit on it.
+2. [Import this repository into Vercel](https://vercel.com/new/import?s=https://github.com/theonlypranav/probity). Keep the default settings.
+3. Add one environment variable, `GEMINI_API_KEY`, and deploy.
+4. Open the link in a private window. The bottom of the dashboard must say **Gemini**.
 
-Supabase is required online: without it, each server copy has its own memory and vendors will seem to disappear. Anyone with the link can run or reset the demo, so set a spending limit on the Gemini key.
+**Optional shared database:** create a Supabase project, run `supabase/schema.sql` in its SQL editor, add `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in Vercel, and redeploy. Everyone with the link then sees and can reset the same vendors.
 
 ## Update the GitHub Pages demo
     npm run build:pages    # writes the browser-only version to out/
@@ -68,7 +62,7 @@ Supabase is required online: without it, each server copy has its own memory and
 Then push the contents of `out/` to the `gh-pages` branch.
 
 ## Tests
-    npm test          # 20 tests, using the real sample PDFs
+    npm test          # 21 tests, using the real sample PDFs
     npm run stress    # 300 broken and 100 good vendors
 
 Latest result: 0 of 300 broken vendors approved, 90 of 100 good vendors approved without help. The ten it stopped had shortened names. This tests the rules, not how well AI reads a scan, and the test was written alongside the rules.
@@ -82,5 +76,5 @@ Latest result: 0 of 300 broken vendors approved, 90 of 100 good vendors approved
 | `lib/impact.ts` | Replays past vendors to show what a rule would change |
 | `lib/handlers.ts` | Every request, shared by the server and the browser-only version |
 | `lib/pipeline.ts` | Runs the stages live and saves the result |
-| `lib/store.ts` | Supabase or memory |
+| `lib/store.ts` | Keeps vendors in the browser or in Supabase |
 | `docs/process-map.md` | Process map and assumptions |

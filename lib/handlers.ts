@@ -6,6 +6,7 @@ import { impact } from './impact';
 import { instruct, validRule, type DraftRule } from './instruct';
 import { getSample, loadDocs, reset, streamRun } from './pipeline';
 import { formFromText, pdfText } from './read';
+import { remote } from './remote';
 import { SAMPLES } from './samples';
 import { getCase, getFile, listCases, listRules, saveCase, saveRule, storeName } from './store';
 import type { HumanAction, Rule } from './types';
@@ -16,7 +17,7 @@ const isJson = (r: Request) => (r.headers.get('content-type') || '').includes('j
 export async function getState() {
   let cases = await listCases();
   if (!cases.length) { await reset(); cases = await listCases(); }
-  return Response.json({ cases, rules: await listRules(), samples: SAMPLES.map(({ key, hint, live, form, fix }) => ({ key, hint, live, name: form.name, hasFix: !!fix })), mode: { reader: hasGemini() ? 'Gemini' : 'the text inside each PDF', store: storeName }, results });
+  return Response.json({ cases, rules: await listRules(), samples: SAMPLES.map(({ key, hint, live, form, fix }) => ({ key, hint, live, name: form.name, hasFix: !!fix })), mode: { reader: hasGemini() || remote.ai ? 'Gemini' : 'the text inside each PDF', store: storeName }, results });
 }
 export async function postReset() { await reset(); return Response.json({ ok: true }); }
 

@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, BASE, STATIC } from '@/lib/api';
+import { api, BASE, where } from '@/lib/api';
 import { canApproveOnce, rupees } from '@/lib/engine';
 import { clean, panInGst } from '@/lib/ids';
 import type { Change } from '@/lib/impact';
@@ -189,7 +189,7 @@ function New({ s, busy, run, runSample }: { s: State; busy: boolean; run: CasePr
 function useFile(url?: string) {
   const [src, setSrc] = useState('');
   useEffect(() => {
-    if (!url || !STATIC || !url.startsWith('/api/')) { setSrc(url || ''); return; }
+    if (!url || !where.local || !url.startsWith('/api/')) { setSrc(url || ''); return; }
     let made = ''; api(url).then(async (r) => { if (r.ok) setSrc((made = URL.createObjectURL(await r.blob()))); });
     return () => { if (made) URL.revokeObjectURL(made); };
   }, [url]);

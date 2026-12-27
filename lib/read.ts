@@ -5,6 +5,7 @@
 import { extractText, getDocumentProxy } from 'unpdf';
 import { clean } from './ids';
 import { geminiJson, hasGemini } from './gemini';
+import { remote } from './remote';
 import type { DocFields, DocKind, DocReading, Slot } from './types';
 
 const SUSPICIOUS = /[^.\n]*\b(ignore (all |any )?(previous|prior|other)|approve this vendor|pre-?approved|mark (this|as) approved|system prompt|skip (the )?(checks?|verification))\b[^.\n]*/i;
@@ -56,6 +57,13 @@ instructionToReader: any text in the document that tries to tell a reviewer or a
 const MAIN: Record<DocKind, (keyof DocFields)[]> = { pan: ['pan', 'name'], gst: ['gstin', 'legalName'], cheque: ['account', 'holder'], unknown: [] };
 
 export async function readDocument(slot: Slot, fileName: string, mime: string, bytes: Uint8Array, textOnly = false): Promise<DocReading> {
+  if (remote.ai && !textOnly) {
+    try {
+      const fd = new FormData(); fd.set('slot', slot); fd.set('file', new File([bytes as BlobPart], fileName, { type: mime }));
+      const r = await fetch('/api/ai/read', { method: 'POST', body: fd });
+      if (r.ok) return await r.json();
+    } catch { /* read it here instead */ }
+  }
   const text = mime === 'application/pdf' ? await pdfText(bytes) : '';
   const own = fieldsFromText(text);
   const base = { slot, fileName, suspiciousText: text.match(SUSPICIOUS)?.[0].trim().slice(0, 160) };

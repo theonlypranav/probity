@@ -5,6 +5,7 @@
  */
 import type { Rule, VendorType } from './types';
 import { rupees } from './engine';
+import { remote } from './remote';
 import { geminiJson, hasGemini } from './gemini';
 
 export interface RuleDraft {
@@ -85,6 +86,9 @@ export function checkDraft(d: RuleDraft, limitAnswer?: string): InstructResult {
 }
 
 export async function instruct(text: string, answers: { limit?: string; names?: boolean } = {}): Promise<InstructResult> {
+  if (remote.ai) {
+    try { const r = await fetch('/api/ai/instruct', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, answers }) }); if (r.ok) return await r.json(); } catch { /* use the parser */ }
+  }
   const own = parseInstruction(text);
   let d = own, by: 'gemini' | 'parser' = 'parser';
   if (hasGemini()) {
