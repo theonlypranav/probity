@@ -35,11 +35,6 @@ When no rule covers a case, Finance answers in plain English, sees which vendors
 ## Start from a messy folder
 In **Check a vendor**, choose **Messy folder** and pick files in any order, with any names: PDFs, photos, Word files, emails saved as text. AI says what each file is and copies what it states. Plain code then fills in the form, lists what was not given, points out values that disagree, and drafts a message asking for the rest. Nothing is approved here: you check the form and press **Check this vendor**, and the same fixed rules run. **Try a sample messy folder** shows it.
 
-A Google Drive folder link works too, once a key is set:
-1. In [Google Cloud](https://console.cloud.google.com/), turn on the **Google Drive API** and create an API key that is allowed to use only that API.
-2. Add it in Vercel as `GOOGLE_DRIVE_KEY` and redeploy.
-3. Share the Drive folder as **Anyone with the link**. Probity can only read it, and only folders shared that way.
-
 ## Try it
 To watch it run by itself, press **Walk me through**. It takes about a minute.
 
@@ -54,7 +49,6 @@ To try it yourself:
 |---|---|---|---|
 | Rules, live stages, dashboard, instructions | Yes | Yes | Yes |
 | Reads scans and photos with AI | No | Yes | Yes |
-| Google Drive folder links | No | With a Drive key | With a Drive key |
 | Vendors are saved | In your browser | In your browser | In a shared database |
 
 GitHub Pages cannot keep a key secret, so it reads only PDFs that contain text.
@@ -81,7 +75,7 @@ Open http://localhost:3000. With no key it reads PDFs that contain text. Put `GE
 Then push the contents of `out/` to the `gh-pages` branch.
 
 ## Tests
-    npm test          # 41 tests, using the real sample PDFs
+    npm test          # 39 tests, using the real sample PDFs
     npm run stress    # 300 broken and 100 good vendors
 
 Latest result: 0 of 300 broken vendors approved, 93 of 100 good vendors approved without help. The seven it stopped had shortened names. This tests the rules, not how well AI reads a scan, and the test was written alongside the rules.
