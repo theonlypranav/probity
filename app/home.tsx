@@ -23,7 +23,7 @@ export function Home({ open, tour, how }: { open: () => void; tour: () => void; 
   return <main className="home">
     <section className="hero">
       <svg className="guil" viewBox="-420 -420 840 840" aria-hidden="true">{ready && LINES.map((d, i) => <path key={i} d={d} />)}</svg>
-      <h2>Know who you’re paying.</h2>
+      <h2>Check first. Pay later.</h2>
       <div className="stage">
         <div className="pitch">
           <p>Probity checks a new vendor’s PAN, GST and bank details before the first payment. When it isn’t sure, it asks you.</p>

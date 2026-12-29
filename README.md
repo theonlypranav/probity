@@ -1,6 +1,6 @@
 # Probity
 
-[![Probity home page: Know who you're paying](docs/hero.png)](https://probity-dusky.vercel.app)
+[![Probity home page: Check first. Pay later.](docs/hero.png)](https://probity-dusky.vercel.app)
 
 **Checks that a new vendor is who they say they are, before anyone pays them.**
 
