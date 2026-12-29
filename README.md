@@ -1,6 +1,6 @@
 # Probity
 
-[![Probity home page: Know who you're paying](docs/hero.png)](https://probity-dusky.vercel.app/#home)
+[![Probity home page: Know who you're paying](docs/hero.png)](https://probity-dusky.vercel.app)
 
 **Checks that a new vendor is who they say they are, before anyone pays them.**
 
@@ -36,7 +36,7 @@ When no rule covers a case, Finance answers in plain English, sees which vendors
 In **Check a vendor**, choose **Messy folder** and pick files in any order, with any names: PDFs, photos, Word files, emails saved as text. AI says what each file is and copies what it states. Plain code then fills in the form, lists what was not given, points out values that disagree, and drafts a message asking for the rest. Nothing is approved here: you check the form and press **Check this vendor**, and the same fixed rules run. **Try a sample messy folder** shows it.
 
 ## Try it
-To watch it run by itself, press **Walk me through**. It takes about a minute.
+Press **Open the app** on the front page. **How it works** in the top bar shows the flow step by step. To watch it run by itself, press **Walk me through**. It takes about a minute.
 
 To try it yourself:
 

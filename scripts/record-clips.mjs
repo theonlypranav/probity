@@ -25,7 +25,7 @@ const save = (name) => {
   execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', frames.at(-1)[0], '-i', `${dir}/pal.png`, '-lavfi', 'paletteuse=dither=none', `${out}/${name}.png`]);
   console.log(name, frames.length, 'frames', (frames.reduce((s, f) => s + f[1], 0) / 1000).toFixed(1) + 's');
 };
-await p.goto(url); await p.locator('.tiles').waitFor(); await btn('Reset demo').click(); await p.waitForTimeout(900);
+await p.goto(url + '/#dashboard'); await p.locator('.tiles').waitFor(); await btn('Reset demo').click(); await p.waitForTimeout(900);
 
 await btn('Check a vendor').click(); await p.waitForTimeout(400); await start('clean'); await shot(700);
 await click(btn('Fill mock info'), 100); await p.getByText('Mock details and documents added').waitFor(); await p.waitForTimeout(900); await cursor(mx, my); await shot(1000);

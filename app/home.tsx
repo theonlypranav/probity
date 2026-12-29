@@ -16,12 +16,12 @@ const rosette = (R: number, r: number, d: number, turns: number) => {
 };
 const LINES = [rosette(300, 77, 180, 77), rosette(210, 53, 150, 53)];
 
-export function Home({ open, tour }: { open: () => void; tour: () => void }) {
-  const [at, setAt] = useState(0), [still, setStill] = useState(false), clip = CLIPS[at];
-  useEffect(() => { setStill(matchMedia('(prefers-reduced-motion: reduce)').matches); }, []);
+export function Home({ open, tour, how }: { open: () => void; tour: () => void; how: () => void }) {
+  const [at, setAt] = useState(0), [still, setStill] = useState(false), [ready, setReady] = useState(false), clip = CLIPS[at];
+  useEffect(() => { setReady(true); setStill(matchMedia('(prefers-reduced-motion: reduce)').matches); }, []);
   return <main className="home">
     <section className="hero">
-      <svg className="guil" viewBox="-420 -420 840 840" aria-hidden="true">{LINES.map((d, i) => <path key={i} d={d} />)}</svg>
+      <svg className="guil" viewBox="-420 -420 840 840" aria-hidden="true">{ready && LINES.map((d, i) => <path key={i} d={d} />)}</svg>
       <h2>Know who you’re paying.</h2>
       <div className="stage">
         <div className="pitch">
@@ -37,6 +37,7 @@ export function Home({ open, tour }: { open: () => void; tour: () => void }) {
       <div><h3>AI reads</h3><p>Gemini copies the names and numbers from PDFs, scans and photos. It never decides.</p></div>
       <div><h3>Rules compare</h3><p>Fixed checks match the PAN, GST number, names and bank account, and look for shared accounts.</p></div>
       <div><h3>People decide</h3><p>Anything unclear stops for Finance or Risk, with the reason and a message to the vendor.</p></div>
+      <div className="more"><button className="btn main" onClick={how}>See how it works, step by step</button></div>
     </section>
   </main>;
 }

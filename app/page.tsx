@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, BASE, where } from '@/lib/api';
 import { canApproveOnce, canClear, rupees } from '@/lib/engine';
 import { clean, panInGst, validCin } from '@/lib/ids';
@@ -9,6 +9,7 @@ import type { Change } from '@/lib/impact';
 import { RECOMMENDED, type DraftRule } from '@/lib/instruct';
 import { smooth } from '@/lib/smooth';
 import { toCsv } from '@/lib/csv';
+import { Flow } from './flow';
 import { Gather } from './gather';
 import { Home } from './home';
 import { Tour } from './tour';
@@ -19,7 +20,7 @@ import type { DocReading, Finding, Rule, Slot, Status, VendorCase, VendorForm } 
 type Results = { brokenTried: number; wronglyApproved: number; goodTried: number; goodApproved: number; bad: { problem: string; tried: number; wronglyApproved: number }[]; good: { difference: string; tried: number; approved: number }[] };
 type State = { cases: VendorCase[]; rules: Rule[]; samples: { key: string; hint: string; live: boolean; name: string; hasFix: boolean }[]; mode: { reader: string; store: string }; results: Results };
 type Live = { id: string; form: VendorForm; findings: Finding[]; docs: DocReading[]; working: string };
-type View = { v: 'home' } | { v: 'list'; filter: Status | 'All' } | { v: 'case'; id: string } | { v: 'doc'; id: string; slot: Slot } | { v: 'new'; mock?: string; at?: number } | { v: 'rules' } | { v: 'tests' };
+type View = { v: 'home' } | { v: 'how' } | { v: 'list'; filter: Status | 'All' } | { v: 'case'; id: string } | { v: 'doc'; id: string; slot: Slot } | { v: 'new'; mock?: string; at?: number } | { v: 'rules' } | { v: 'tests' };
 
 const PILL: Record<string, [string, string]> = { Approved: ['#e0f2e8', '#14683f'], Pending: ['#fff0dc', '#8a4300'], 'Needs attention': ['#ffe3bc', '#8a4300'], Rejected: ['#fbe6e3', '#8f1d15'], Checking: ['#e8e3ff', '#35209a'] };
 const TILE: Record<Status, string> = { 'Needs attention': '#e08a00', Pending: '#8a8a96', Approved: '#1f8a5b', Rejected: '#b3261e' };
@@ -32,14 +33,22 @@ const post = async (url: string, body: unknown) => { const r = await api(url, { 
 /** Lets the vendor's name travel between its row and its page. Only one element may hold the name. */
 const nameRow = (id: string) => document.querySelectorAll<HTMLElement>('[data-row]').forEach((e) => { e.style.viewTransitionName = e.dataset.row === id ? 'vendor' : ''; });
 
+const HASH: Record<View['v'], string> = { home: '', how: '#how-it-works', list: '#dashboard', case: '#dashboard', doc: '#dashboard', new: '#check', rules: '#rulebook', tests: '#test-results' };
+
 export default function Page() {
-  const [s, setS] = useState<State | null>(null), [view, setView] = useState<View>({ v: 'list', filter: 'All' }), [live, setLive] = useState<Live | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [tour, setTour] = useState(false);
+  const [s, setS] = useState<State | null>(null), [view, setView] = useState<View>({ v: 'home' }), [live, setLive] = useState<Live | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [tour, setTour] = useState(false);
   const running = useRef(false);
   const shown = useRef(false);
   const load = useCallback(async (also?: () => void) => { const r = await api('/api/state', { cache: 'no-store' }); if (!r.ok) throw new Error('Could not load the vendors. Check the database settings.'); const next = await r.json(), first = !shown.current; shown.current = true; const put = () => { setS(next); also?.(); }; if (first) put(); else await smooth(put, 'soft'); }, []);
   useEffect(() => { load().catch((e) => setErr(e.message)); }, [load]);
-  const go = (v: View) => { setErr(''); const away = view.v !== v.v; nameRow(v.v === 'case' ? v.id : ''); smooth(() => setView(v), away ? 'screen' : 'soft', () => { window.scrollTo(0, 0); nameRow(view.v === 'case' ? view.id : ''); }); history.replaceState(null, '', v.v === 'home' ? '#home' : location.pathname); };
-  useEffect(() => { const see = () => { if (location.hash === '#home') setView({ v: 'home' }); }; see(); window.addEventListener('hashchange', see); return () => window.removeEventListener('hashchange', see); }, []);
+  const go = (v: View) => { setErr(''); const away = view.v !== v.v; nameRow(v.v === 'case' ? v.id : ''); smooth(() => setView(v), away ? 'screen' : 'soft', () => { window.scrollTo(0, 0); nameRow(view.v === 'case' ? view.id : ''); }); const to = location.pathname + HASH[v.v]; if (to !== location.pathname + location.hash) history.pushState(null, '', to); };
+  // The front page is the plain address. Each other page has its own, so refresh and the back button work.
+  useLayoutEffect(() => {
+    const at = (): View => { const v = Object.entries(HASH).find(([, h]) => h && h === location.hash)?.[0]; return v === 'how' || v === 'rules' || v === 'tests' || v === 'new' ? { v } : v ? { v: 'list', filter: 'All' } : { v: 'home' }; };
+    setView(at()); if (location.hash === '#home') history.replaceState(null, '', location.pathname); delete document.documentElement.dataset.deep;
+    const back = () => { smooth(() => setView(at()), 'screen', () => window.scrollTo(0, 0)); };
+    window.addEventListener('popstate', back); return () => window.removeEventListener('popstate', back);
+  }, []);
   const attempt = async (f: () => Promise<unknown>) => { setErr(''); setBusy(true); try { await f(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
 
   const run = (url: string, init: RequestInit) => attempt(async () => {
@@ -67,17 +76,20 @@ export default function Page() {
 
   const reset = async () => { await post('/api/reset', {}); await load(); go({ v: 'list', filter: 'All' }); };
 
-  if (!s) return <main className="wrap"><h1 className="big">Probity</h1><p>{err || 'Loading vendors…'}</p></main>;
+  const front = view.v === 'home' || view.v === 'how';
+  if (!s && !front) return <main className="wrap"><h1 className="big">Probity</h1><p>{err || 'Loading vendors…'}</p></main>;
   const Tab = ({ on, to, children }: { on: boolean; to: View; children: React.ReactNode }) => <button className="tab" aria-pressed={on} onClick={() => go(to)}>{children}</button>;
-  const current = view.v === 'case' || view.v === 'doc' ? s.cases.find((c) => c.id === view.id) : undefined;
+  const current = view.v === 'case' || view.v === 'doc' ? s?.cases.find((c) => c.id === view.id) : undefined;
 
   return <>
     <header className={view.v === 'home' ? 'top onhero' : 'top'}><h1><button className="logo" aria-label="Probity home" onClick={() => go({ v: 'home' })}>Probity</button></h1>
-      <nav><Tab on={view.v === 'list' || view.v === 'case' || view.v === 'doc'} to={{ v: 'list', filter: 'All' }}>Dashboard</Tab><Tab on={view.v === 'rules'} to={{ v: 'rules' }}>Rulebook</Tab><Tab on={view.v === 'tests'} to={{ v: 'tests' }}>Test results</Tab></nav>
+      <nav><Tab on={view.v === 'how'} to={{ v: 'how' }}>How it works</Tab><Tab on={view.v === 'list' || view.v === 'case' || view.v === 'doc'} to={{ v: 'list', filter: 'All' }}>Dashboard</Tab><Tab on={view.v === 'rules'} to={{ v: 'rules' }}>Rulebook</Tab><Tab on={view.v === 'tests'} to={{ v: 'tests' }}>Test results</Tab></nav>
       <span className="right">{view.v === 'home' ? <button className="btn go" onClick={() => go({ v: 'list', filter: 'All' })}>Open the app</button> : <><button className="btn quiet" disabled={busy || tour} onClick={() => attempt(reset)}>Reset demo</button><button className="btn" disabled={busy || tour} onClick={() => setTour(true)}><i className="play" aria-hidden="true" />Walk me through</button><button className="btn main" disabled={busy} onClick={() => go({ v: 'new' })}>Check a vendor</button></>}</span>
     </header>
     {err && <p className="err" role="alert">{err}</p>}
-    {view.v === 'home' && <Home open={() => go({ v: 'list', filter: 'All' })} tour={() => { go({ v: 'list', filter: 'All' }); setTour(true); }} />}
+    {view.v === 'home' && <Home how={() => go({ v: 'how' })} open={() => go({ v: 'list', filter: 'All' })} tour={() => { go({ v: 'list', filter: 'All' }); setTour(true); }} />}
+    {view.v === 'how' && <Flow tryIt={(mock) => go({ v: 'new', mock, at: Date.now() })} />}
+    {s && <>
     {view.v === 'list' && <List s={s} filter={view.filter} pick={(filter) => smooth(() => setView({ v: 'list', filter }), 'soft')} open={(id) => go({ v: 'case', id })} />}
     {view.v === 'case' && (live || current) && <Case key={view.id + (current?.updatedAt || '')} s={s} live={live} c={live ? undefined : current} busy={busy} openDoc={(slot) => go({ v: 'doc', id: view.id, slot })} attempt={attempt} reload={load} run={run} runSample={runSample} />}
     {view.v === 'doc' && current && <Doc c={current} slot={view.slot} go={go} />}
@@ -85,6 +97,7 @@ export default function Page() {
     {view.v === 'rules' && <Rules s={s} attempt={attempt} reload={load} busy={busy} />}
     {view.v === 'tests' && <Tests r={s.results} />}
     {tour && <Tour act={{ reset, dashboard: () => go({ v: 'list', filter: 'All' }), mock: (mock) => go({ v: 'new', mock, at: Date.now() }) }} close={(then) => { setTour(false); if (then) go({ v: 'new' }); }} />}
+    </>}
   </>;
 }
 

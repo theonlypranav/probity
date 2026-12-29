@@ -71,3 +71,20 @@ td .pill{display:inline-block;padding:2px 10px;font-size:13px;white-space:nowrap
 ::view-transition-group(top){z-index:2}::view-transition-group(tabline){z-index:3}::view-transition-group(tour){z-index:4}::view-transition-group(vendor){z-index:1}
 ::view-transition-old(root){animation:hide .14s ease-in both}::view-transition-new(root){animation:arrive .32s cubic-bezier(.2,.7,.2,1) .08s both}
 [data-move=soft]::view-transition-old(root){animation:hide .22s ease both}[data-move=soft]::view-transition-new(root){animation:show .22s ease both}
+
+[data-deep] .home,[data-deep] .top{visibility:hidden}.how .more{grid-column:1/-1}
+/* How it works */
+.flow .lead{max-width:none;margin:6px 0 18px;font-size:17px;color:var(--soft)}.flow .seg button{min-height:40px;font-size:14px}
+.chart{margin-top:16px;padding:24px 26px 18px;border:1px solid var(--line);border-radius:12px;background:#fff}.chart svg{display:block;width:100%;height:auto;overflow:visible}.chart svg.tall{max-width:420px;margin:0 auto}
+.edge{fill:none;stroke:#c5c5d0;stroke-width:2;stroke-dasharray:5 5}.edge.done{stroke:var(--brand);stroke-dasharray:none}.edge.now{stroke:var(--brand);stroke-width:3;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .45s linear var(--wait) forwards}
+.bead{fill:#ffc23d;stroke:var(--brand);stroke-width:2.5;opacity:0;animation:ride .45s linear var(--wait) forwards}
+.word{font-size:12.5px;font-weight:500;fill:var(--mute);paint-order:stroke;stroke:#fff;stroke-width:5px}
+.node .face{fill:#fff;stroke:#c5c5d0;stroke-width:1.5}.node .name{font-size:15px;font-weight:700;fill:var(--ink)}.node .sub{font-size:12.5px;fill:var(--mute)}.node .halo{fill:var(--c);opacity:0}.node .mark{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.node.was .face{stroke:var(--c)}.node.now .face{animation:fillin .3s ease-out var(--wait) both}.node.now .name,.node.now .sub{animation:lighten .3s ease-out var(--wait) both}.node.now .who{opacity:0}.node.now .halo{animation:pulse 1.8s ease-in-out var(--wait) infinite}
+@keyframes draw{to{stroke-dashoffset:0}}@keyframes ride{0%{offset-distance:0%;opacity:1}90%{opacity:1}100%{offset-distance:100%;opacity:0}}@keyframes fillin{to{fill:var(--c);stroke:var(--c)}}@keyframes lighten{to{fill:#fff}}@keyframes pulse{0%,100%{opacity:.1}50%{opacity:.26}}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:16px;font-size:13px;color:var(--soft)}.key li{display:flex;align-items:center;gap:7px}.key i{width:4px;height:15px;border-radius:2px}
+.flow{display:flex;flex-direction:column}.now-card{display:grid;grid-template-columns:minmax(0,1fr) 236px;gap:12px 32px;align-items:center;margin-top:14px;padding:16px 22px;border:1px solid var(--line);border-radius:12px;background:#fff}.now-card .prog{grid-column:1/-1}.now-card .btn.main{width:100%}.now-card .row .btn:not(.main){flex:1;padding:0 8px;white-space:nowrap}.say{min-height:118px;animation:show .3s ease-out}.say h3{margin:2px 0 4px;font-size:21px}.say .here{margin-top:12px;padding-left:12px;border-left:3px solid}
+@media(prefers-reduced-motion:reduce){.edge.now{animation:none;stroke-dashoffset:0}.bead{display:none}.node.now .face,.node.now .name,.node.now .sub{animation-duration:.01s;animation-delay:0s}.node.now .halo{animation:none;opacity:.18}.say{animation:none}}
+@media(max-width:640px){.top nav{margin-left:-3px}.tab{padding:0 5px;font-size:12.5px}.chart{padding:18px 12px 12px}.now-card{padding:16px}.say{min-height:178px}}
+.flow .now-card{order:1}.flow .chart{order:2;position:relative}.flow .key{position:absolute;right:26px;bottom:20px}
+@media(max-width:820px){.now-card{grid-template-columns:minmax(0,1fr)}.flow .key{position:static}}
