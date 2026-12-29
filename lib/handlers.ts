@@ -7,7 +7,9 @@ import { impact } from './impact';
 import { instruct, validRule, type DraftRule } from './instruct';
 import { getSample, loadDocs, reset, streamRun } from './pipeline';
 import { formFromText, pdfText } from './read';
+import { MAX_BYTES } from './gather';
 import { remote } from './remote';
+import { MAX_RULES, readRulebook } from './rulebook';
 import { SAMPLES } from './samples';
 import { getCase, getFile, listCases, listRules, saveCase, saveRule, storeName } from './store';
 import type { HumanAction, Rule } from './types';
@@ -102,27 +104,36 @@ export async function getUpload(id: string, slot: string) {
 }
 
 export async function postPreview(req: Request) {
-  const { text, limit, names } = await req.json();
+  const { text, limit, names, rules: many } = await req.json();
+  const effect = async (add: DraftRule[]) => { const [cases, rules] = await Promise.all([listCases(), listRules()]); return { changes: impact(cases, rules, add), checked: cases.length }; };
+  if (Array.isArray(many)) return many.length <= MAX_RULES && many.every(validRule) ? Response.json(await effect(many)) : bad('One of those rules would break a fixed limit.', 422);
   if (typeof text !== 'string' || !text.trim()) return bad('Write an instruction first.');
   const r = await instruct(text, { limit, names });
-  if (r.kind !== 'rule') return Response.json(r);
-  const [cases, rules] = await Promise.all([listCases(), listRules()]);
-  return Response.json({ ...r, changes: impact(cases, rules, r.rule), checked: cases.length });
+  return Response.json(r.kind === 'rule' ? { ...r, ...(await effect([r.rule])) } : r);
 }
 
-/** Finance approves a rule. It is saved, then applied to vendors that are still open. Past approvals stay. */
+/** Reads a rulebook file. It only reads: the person picks what to add, and postRule saves it. */
+export async function postRulebook(req: Request) {
+  const f = (await req.formData()).get('file');
+  if (!(f instanceof File) || !f.size || f.size > MAX_BYTES) return bad('Choose a rulebook file under 4 MB.');
+  const book = await readRulebook(f.name.slice(0, 120), new Uint8Array(await f.arrayBuffer()));
+  return typeof book === 'string' ? bad(book, 422) : Response.json(book);
+}
+
+/** Finance approves one rule, or several from a file. They are saved, then applied to vendors that are still open. Past approvals stay. */
 export async function postRule(req: Request) {
-  const draft = (await req.json()).rule as DraftRule;
-  if (!validRule(draft)) return bad('That rule would break a fixed limit.', 422);
+  const body = await req.json(), drafts = (Array.isArray(body.rules) ? body.rules : [body.rule]) as DraftRule[];
+  if (!drafts.length || drafts.length > MAX_RULES || !drafts.every(validRule)) return bad('That rule would break a fixed limit.', 422);
   const [cases, rules] = await Promise.all([listCases(), listRules()]);
-  const now = new Date().toISOString();
-  const rule: Rule = { action: draft.action, when: draft.when, onlyIf: draft.onlyIf, text: draft.text.slice(0, 240), id: Math.max(3, ...rules.map((r) => r.id)) + 1, approvedBy: 'Finance', approvedAt: now, version: 1 };
-  const changes = impact(cases, rules, draft);
-  await saveRule(rule);
+  const now = new Date().toISOString(), first = Math.max(3, ...rules.map((r) => r.id)) + 1;
+  const added: Rule[] = drafts.map((d, i) => ({ action: d.action, when: d.when, onlyIf: d.onlyIf, text: d.text.slice(0, 240), id: first + i, approvedBy: 'Finance', approvedAt: now, version: 1 }));
+  const changes = impact(cases, rules, drafts);
+  for (const r of added) await saveRule(r);
   for (const ch of changes) {
     const c = cases.find((x) => x.id === ch.id)!;
     if (c.decision.status === 'Approved' || c.decision.status === 'Rejected') continue;
-    await saveCase({ ...c, ...evaluate({ id: c.id, form: c.form, docs: c.docs, others: cases, rules: [...rules, rule], hold: c.hold }, c.human), settledByRule: rule.id, updatedAt: now });
+    const next = evaluate({ id: c.id, form: c.form, docs: c.docs, others: cases, rules: [...rules, ...added], hold: c.hold }, c.human);
+    await saveCase({ ...c, ...next, settledByRule: next.findings.find((f) => f.ruleId && f.ruleId >= first)?.ruleId ?? first, updatedAt: now });
   }
-  return Response.json({ rule });
+  return Response.json({ rule: added[0], rules: added });
 }

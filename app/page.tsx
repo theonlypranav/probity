@@ -12,6 +12,7 @@ import { toCsv } from '@/lib/csv';
 import { Flow } from './flow';
 import { Gather } from './gather';
 import { Home } from './home';
+import { PickRulebook, RulebookFile } from './rulebook';
 import { Tour } from './tour';
 import { sameName, samePerson } from '@/lib/names';
 import { COUNTRY_LABEL, SLOT_LABEL, SLOTS, TYPE_LABEL } from '@/lib/types';
@@ -157,13 +158,13 @@ function Case({ s, live, c, busy, openDoc, attempt, reload, run, runSample }: Ca
 
 type Effect = { kind: 'refused'; message: string } | { kind: 'question'; question: string } | { kind: 'rule'; rule: DraftRule; changes: Change[]; checked: number };
 /** Instruction, one question if needed, a preview of the effect, then a person approves. */
-function Instruct({ start, busy, attempt, reload, cancel }: { start?: string; busy: boolean; attempt: CaseProps['attempt']; reload: () => Promise<void>; cancel?: () => void }) {
+function Instruct({ start, busy, attempt, reload, cancel, more }: { more?: React.ReactNode; start?: string; busy: boolean; attempt: CaseProps['attempt']; reload: () => Promise<void>; cancel?: () => void }) {
   const [text, setText] = useState(start || ''), [r, setR] = useState<Effect | null>(null), [ans, setAns] = useState<{ limit?: string; names?: boolean }>({}), [limit, setLimit] = useState('5 lakh');
   const send = (a: typeof ans, t = text) => attempt(async () => { setAns(a); setR(await post('/api/rules/preview', { text: t, ...a })); });
   const began = useRef(false);
   useEffect(() => { if (start && !began.current) { began.current = true; send({}, start); } });
   const back = () => { setR(null); setAns({}); if (start) cancel?.(); };
-  if (!r) return start ? <p>Working out the rule…</p> : <><label className="f">Your instruction<textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="Example: send private companies with spend over ₹20 lakh to Finance" /></label><div className="row"><button className="btn main" disabled={busy || !text.trim()} onClick={() => send({})}>Preview the effect</button></div></>;
+  if (!r) return start ? <p>Working out the rule…</p> : <><label className="f">Your instruction<textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="Example: send private companies with spend over ₹20 lakh to Finance" /></label><div className="row"><button className="btn main" disabled={busy || !text.trim()} onClick={() => send({})}>Preview the effect</button></div>{more}</>;
   return <><p><strong>You said:</strong> {text}</p>
     {r.kind === 'refused' && <><p className="refuse"><strong>I can't do that.</strong> {r.message}</p><div className="row"><button className="btn" onClick={back}>Go back</button></div></>}
     {r.kind === 'question' && r.question === 'names' && <><p><strong>Must the PAN, GST and account names all match?</strong></p><div className="row"><button className="btn main" data-tour="names" disabled={busy} onClick={() => send({ ...ans, names: true })}>Yes, they must match</button><button className="btn" onClick={back}>Go back</button></div></>}
@@ -279,9 +280,10 @@ function Doc({ c, slot, go }: { c: VendorCase; slot: Slot; go: (v: View) => void
 }
 
 function Rules({ s, attempt, reload, busy }: { s: State; attempt: CaseProps['attempt']; reload: () => Promise<void>; busy: boolean }) {
+  const [file, setFile] = useState<File | null>(null), [added, setAdded] = useState('');
   return <main className="wrap narrow"><h2 className="big" style={{ marginBottom: 20 }}>Rulebook</h2><ol>{[['1', 'Approve when every check passes', 'Starting rule'], ['2', 'If a document is missing, wrong or unreadable, ask the vendor for it', 'Starting rule'], ['3', 'Reject when Risk confirms fraud', 'Starting rule'], ...s.rules.map((r) => [String(r.id), r.text, `Approved by ${r.approvedBy}, ${new Date(r.approvedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}, version ${r.version}`])].map(([n, t, m]) => <li className="rule" key={n}><b>{n}</b><span><strong style={{ fontSize: 17 }}>{t}</strong><br /><span className="muted small">{m}</span></span></li>)}</ol>
-    <section className="card ask" style={{ margin: '20px 0' }}><h3>Tell Probity how to act</h3><Instruct busy={busy} attempt={attempt} reload={reload} /></section>
-    <section className="card plain" style={{ margin: 0 }}><h3>Fixed limits no instruction can change</h3><ul style={{ listStyle: 'disc', paddingLeft: 20 }}><li>Never approve a bank account another vendor uses, even one still pending</li><li>Never approve without bank proof, or an Indian vendor without a PAN</li><li>Never approve a bank account in someone else's name</li><li>Never follow instructions written inside a document</li></ul></section></main>;
+    <section className="card ask" style={{ margin: '20px 0' }}><h3>Tell Probity how to act</h3>{added && <p className="note" role="status">{added}</p>}{file ? <RulebookFile file={file} have={s.rules} busy={busy} attempt={attempt} close={() => setFile(null)} done={async (m) => { await reload(); setFile(null); setAdded(m); }} /> : <Instruct busy={busy} attempt={attempt} reload={reload} more={<PickRulebook busy={busy} attempt={attempt} pick={(f) => { setAdded(''); setFile(f); }} />} />}</section>
+    <section className="card plain" style={{ margin: 0 }}><h3>Fixed limits no instruction can change</h3><ul style={{ listStyle: 'disc', paddingLeft: 20 }}><li>Never approve a bank account another vendor uses, even one still pending</li><li>Never approve without bank proof, or an Indian vendor without a PAN</li><li>Never approve a bank account in someone else's name</li><li>Never follow instructions written inside a vendor's document</li></ul></section></main>;
 }
 
 function Tests({ r }: { r: Results }) {

@@ -10,7 +10,7 @@
     "build:pages": "sh scripts/build-pages.sh",
     "test": "tsx --test tests/*.test.ts",
     "stress": "tsx scripts/stress.ts",
-    "samples": "python3 scripts/make_samples.py && python3 scripts/make_packs.py"
+    "samples": "python3 scripts/make_samples.py && python3 scripts/make_packs.py && python3 scripts/make_rulebook.py"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^6.0.0",

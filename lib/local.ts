@@ -7,6 +7,7 @@ export async function local(url: string, init: RequestInit = {}): Promise<Respon
   if (p === '/api/reset') return h.postReset();
   if (p === '/api/run') return h.postRun(req);
   if (p === '/api/form') return h.postForm(req);
+  if (p === '/api/rulebook') return h.postRulebook(req);
   if (p === '/api/rules') return h.postRule(req);
   if (p === '/api/rules/preview') return h.postPreview(req);
   if (c) return c[2] ? h.postResubmit(req, c[1]) : h.postAction(req, c[1]);

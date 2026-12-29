@@ -33,11 +33,11 @@ export function money(t: string): number | undefined {
 }
 
 export function parseInstruction(text: string): RuleDraft {
-  const t = text.toLowerCase();
+  const t = text.toLowerCase().replace(/\brs\.\s*/g, 'rs ');
   const negative = /\b(even if|even when|regardless|without|don'?t|do not|never|ignore|skip|no matter|unless)\b/.test(t);
   const approve = /\b(approve|allow|accept|okay|ok|pass)\b/.test(t) || /^yes\b/.test(t);
   const action = /\brisk\b/.test(t) ? 'risk' : /\b(send|route|stop|ask|escalate|review|check with|hold)\b/.test(t) && !/\bapprove\b/.test(t) ? 'finance' : approve ? 'approve' : 'unclear';
-  const above = t.match(/(?:above|over|more than|exceed\w*|greater than)\s+([^.;]*)/), below = t.match(/(?:below|under|less than|up to|within|upto)\s+([^.;]*)/);
+  const above = t.match(/(?:above|over|more than|exceed\w*|greater than)\s+((?:[^.;]|\.\d)*)/), below = t.match(/(?:below|under|less than|up to|within|upto)\s+((?:[^.;]|\.\d)*)/);
   return {
     action,
     vendorType: /propriet/.test(t) ? 'sole' : /partner/.test(t) ? 'partnership' : /private|company|companies|pvt/.test(t) ? 'private' : null,
@@ -49,21 +49,19 @@ export function parseInstruction(text: string): RuleDraft {
   };
 }
 
-const SCHEMA = {
-  type: 'OBJECT',
-  properties: {
+export const FIELDS = {
     action: { type: 'STRING', enum: ['approve', 'finance', 'risk', 'unclear'] },
     vendorType: { type: 'STRING', enum: ['sole', 'partnership', 'private'], nullable: true },
     personalAccount: { type: 'BOOLEAN', nullable: true }, namesMatch: { type: 'BOOLEAN', nullable: true },
     spendBelow: { type: 'NUMBER', nullable: true }, spendAbove: { type: 'NUMBER', nullable: true }, skipsChecks: { type: 'BOOLEAN', nullable: true },
-  },
-  required: ['action'],
 };
-const PROMPT = `Turn a finance team's instruction about approving new vendors into fields. Do not add anything they did not say.
-action: approve, finance (stop and send to Finance), risk (send to the Risk team), or unclear if it is none of these.
+const SCHEMA = { type: 'OBJECT', properties: FIELDS, required: ['action'] };
+export const FIELD_HELP = `action: approve, finance (stop and send to Finance), risk (send to the Risk team), or unclear if it is none of these.
 vendorType: sole, partnership or private, only if stated. personalAccount: true only if it is about a personal or owner's bank account.
 namesMatch: true only if they require names to match. spendBelow / spendAbove: yearly rupees as a plain number (1 lakh = 100000).
-skipsChecks: true if it asks to ignore, skip or override a check, or to approve vendors in general.
+skipsChecks: true if it asks to ignore, skip or override a check, or to approve vendors in general.`;
+const PROMPT = `Turn a finance team's instruction about approving new vendors into fields. Do not add anything they did not say.
+${FIELD_HELP}
 Instruction: `;
 
 const LIMITS = 'It could let me approve a vendor without a PAN or bank proof, with mismatched names, or with a bank account another vendor uses. Those limits are fixed.';
@@ -89,13 +87,19 @@ export function checkDraft(d: RuleDraft, limitAnswer?: string): InstructResult {
 export const RECOMMENDED = 'Approve sole proprietors with a personal account when the names match.';
 
 /** AI replies vary from run to run. What the person plainly wrote wins, and checkDraft still applies every limit. */
-function merge(ai: RuleDraft, own: RuleDraft): RuleDraft {
+export function merge(ai: RuleDraft, own: RuleDraft): RuleDraft {
   const action = ai.action === 'unclear' ? own.action : ai.action, clear = own.action === 'approve' && !!own.personalAccount && !!own.namesMatch;
   return {
     action, vendorType: ai.vendorType ?? own.vendorType, personalAccount: ai.personalAccount || own.personalAccount, namesMatch: ai.namesMatch || own.namesMatch,
     spendAbove: own.spendAbove ?? ai.spendAbove, spendBelow: own.spendBelow ?? ai.spendBelow,
     skipsChecks: action === 'approve' && (own.skipsChecks || (!!ai.skipsChecks && !clear)),
   };
+}
+
+/** Applies the limits, and never shows a rule that quietly leaves out an amount the person gave. */
+export function settle(text: string, d: RuleDraft, limit?: string): InstructResult {
+  const r = checkDraft(d, limit);
+  return r.kind === 'rule' && money(text) && !r.rule.when.spendAbove && !r.rule.onlyIf.spendBelow ? { kind: 'refused', message: 'I could not use that amount. To stop vendors, say spend "over" an amount. To approve them, say spend "under" an amount.' } : r;
 }
 
 export async function instruct(text: string, answers: { limit?: string; names?: boolean } = {}): Promise<InstructResult> {
@@ -111,9 +115,7 @@ export async function instruct(text: string, answers: { limit?: string; names?: 
     } catch { /* the parser's draft stands */ }
   }
   if (answers.names) d.namesMatch = true;
-  const r = checkDraft(d, answers.limit);
-  // Never show a rule that quietly leaves out an amount the person gave.
-  if (r.kind === 'rule' && money(text) && !r.rule.when.spendAbove && !r.rule.onlyIf.spendBelow) return { kind: 'refused', message: 'I could not use that amount. To stop vendors, say spend "over" an amount. To approve them, say spend "under" an amount.' };
+  const r = settle(text, d, answers.limit);
   return r.kind === 'rule' ? { ...r, by } : r;
 }
 

@@ -23,7 +23,7 @@ A vendor's form and documents go in. One status comes out, with every reason vis
 | Pending | Waiting on the vendor or on Risk |
 | Rejected | Risk confirmed fraud |
 
-When no rule covers a case, Finance answers in plain English, sees which vendors the new rule would change, and approves it. Some limits cannot be changed by any instruction.
+When no rule covers a case, Finance answers in plain English, sees which vendors the new rule would change, and approves it. Some limits cannot be changed by any instruction. Finance can also upload a whole rulebook (PDF, Word, text or photo). Every line is previewed first: which rules it gives, what is already covered, and what is refused and why. There is a mock rulebook to try.
 
 ### Edge cases
 1. **A trade name that differs from the legal name** is explained by the GST certificate and approved.
@@ -86,6 +86,7 @@ Latest result: 0 of 300 broken vendors approved, 93 of 100 good vendors approved
 | `lib/engine.ts` | Every check and the decision. No AI |
 | `lib/read.ts` | Reads documents with Gemini, checked against the PDF's own text |
 | `lib/instruct.ts` | Turns an instruction into a rule, and enforces the limits |
+| `lib/rulebook.ts` | Splits a rulebook file into lines and turns each into a rule, a question or a refusal |
 | `lib/impact.ts` | Replays past vendors to show what a rule would change |
 | `lib/handlers.ts` | Every request, shared by the server and the browser-only version |
 | `lib/pipeline.ts` | Runs the stages live and saves the result |
