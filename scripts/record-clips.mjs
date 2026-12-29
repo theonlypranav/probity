@@ -41,4 +41,8 @@ await btn('Dashboard').click(); await p.getByRole('button', { name: 'Green Valle
 await click(btn('Add vendor reply'), 500); const words = 'We changed our bank branch.'; for (let i = 3; i <= words.length + 2; i += 3) { await p.locator('[name=message]').fill(words.slice(0, i)); await shot(90); } await shot(500);
 await click(p.getByText('Correct the form details'), 200); const code = p.locator('#reply [name=ifsc]'); await scrollTo(code); await click(code, 200); await code.fill('TEST0000123'); await shot(900);
 await click(btn('Save and check again'), 100); await watch(); await shot(2800); save('change');
+await btn('Reset demo').click(); await p.waitForTimeout(900); await btn('Rulebook').click(); await p.waitForTimeout(500); await p.evaluate(() => window.scrollTo(0, 9999)); await start('rulebook'); await shot(1300);
+await click(btn('Use a mock rulebook'), 100); await btn('Add 3 rules').waitFor(); await p.getByText('These 3 rules').waitFor(); await scrollTo(p.locator('.card.ask'), 'top'); await shot(3000);
+await scrollTo(p.getByRole('heading', { name: 'Not added' }), 'top'); await shot(2800);
+await click(btn('Add 3 rules'), 100); await p.locator('.note').waitFor(); await p.waitForTimeout(400); await scrollTo(p.locator('h2.big'), 'top'); await cursor(mx, my); await shot(2600); save('rulebook');
 await b.close();

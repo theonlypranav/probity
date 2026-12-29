@@ -7,6 +7,7 @@ const CLIPS = [
   { key: 'clean', title: 'A clean vendor is approved', text: 'Every document agrees, so nobody has to step in.' },
   { key: 'asks', title: 'An unusual one stops and asks', text: 'You answer once, and it becomes a rule.' },
   { key: 'change', title: 'Changed bank details go to Risk', text: 'Even when the vendor was already approved.' },
+  { key: 'rulebook', title: 'A whole rulebook is added at once', text: 'You see every rule before it is saved.' },
 ];
 /** The fine-line rosette printed on cheques, drawn from a formula. */
 const rosette = (R: number, r: number, d: number, turns: number) => {
