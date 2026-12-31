@@ -42,4 +42,4 @@ export const FOREIGN_TAX: Record<Exclude<Country, 'IN'>, { name: string; test: R
 
 /** Corporate Identification Number: listing, industry, state, year, company type, registration number. The format only: it is not looked up. */
 export const CIN = /^[LU]\d{5}[A-Z]{2}(19|20)\d{2}[A-Z]{3}\d{6}$/;
-export const validCin = (s?: string) => CIN.test(clean(s));
+export const validCin = (s?: string) => CIN.test(clean(s)) && Number(clean(s).slice(8, 12)) <= new Date().getFullYear();

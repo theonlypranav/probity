@@ -4,6 +4,8 @@
  */
 import { clean, EXPECTED_PAN, FOREIGN_TAX, gstProblem, looksIndianGst, PAN_HOLDER, panInGst, validAccount, validCin, validIfsc, validPan } from './ids';
 import { sameName, samePerson } from './names';
+import { inState, stateOf, STATES } from './places';
+import { gstRecord, knownBank, type Register } from './registry';
 import { COUNTRY_LABEL, SLOT_LABEL, TYPE_LABEL } from './types';
 import type { Decision, DocReading, Finding, Rule, Slot, Stage, VendorCase, VendorForm } from './types';
 
@@ -20,6 +22,8 @@ export interface Context {
   others: VendorCase[];
   rules: Rule[];
   hold?: VendorCase['hold'];
+  /** Only tests pass their own. */
+  register?: Register;
 }
 
 type Add = (severity: Finding['severity'], id: string, title: string, detail: string, extra?: Partial<Finding>) => void;
@@ -82,6 +86,14 @@ const cross: StageFn = (c, add) => {
   if (validPan(panNo) && !gp && panInGst(gstNo) !== panNo) add('risk', 'pan-in-gst', 'The PAN and GST number belong to different taxpayers', `The GST number contains ${panInGst(gstNo)}, not ${panNo}.`, { why: 'Characters 3 to 12 of a GST number are always the holder\'s PAN.' });
   if (validPan(panNo) && panNo[3] !== EXPECTED_PAN[f.type]) add('vendor', 'type-pan', 'The business type and the PAN disagree', `The form says ${TYPE_LABEL[f.type].toLowerCase()}, but this PAN belongs to ${PAN_HOLDER[panNo[3]]}.`, { why: `The fourth letter of a PAN shows the kind of holder. Here it is "${panNo[3]}".`, ask: 'confirmation of your business type, because it does not match your PAN' });
   if (gst?.constitution && !CONSTITUTION[f.type].test(gst.constitution)) add('vendor', 'type-gst', 'The business type and the GST certificate disagree', `The form says ${TYPE_LABEL[f.type].toLowerCase()}. The certificate says ${gst.constitution}.`, { ask: 'confirmation of your business type, because it does not match your GST certificate' });
+  if (!gp) {
+    const home = stateOf(f.city), at = inState(gstNo), rec = gstRecord(gstNo, c.register);
+    if (home && STATES[at] && home !== at) add('vendor', 'gst-state', `The GST number is from ${STATES[at]}, but the vendor is in ${f.city}`, `${f.city} is in ${STATES[home]}. The two should match.`, { why: `The first two digits of a GST number are the state. Here they are ${at}, which is ${STATES[at]}. ${STATES[home]} is ${home}.`, ask: `your ${STATES[home]} GST number and certificate, or your address in ${STATES[at]}` });
+    if (rec?.status === 'Cancelled') add('vendor', 'gst-cancelled', 'The GST registration was cancelled', `The register shows it was cancelled on ${rec.cancelledOn}. The certificate is an old one.`, { why: 'A certificate still looks valid after the registration ends, so only the register shows this. This demo uses a practice register, not the government\'s.', ask: 'an active GST number and its certificate. The one you sent has been cancelled' });
+    else if (rec && gst && !sameName(rec.legalName, gst.legalName)) add('risk', 'gst-register-name', 'The GST number belongs to another business', `The register says ${rec.legalName}. The certificate says ${gst.legalName || 'nothing I could read'}.`, { why: 'The certificate may have been changed. This demo uses a practice register, not the government\'s.' });
+    else if (rec) before('pass', 'gst-active', 'The GST registration is active', `The register shows it in the name of ${rec.legalName}.`, { why: 'This demo uses a practice register that holds only its made-up vendors. A live version would ask the government\'s GST service.' });
+    else before('note', 'gst-unlisted', 'I could not confirm the GST registration', 'This GST number is not in the practice register, so I checked its format and documents only.', { why: 'The practice register holds only this demo\'s made-up vendors. A live version would ask the government\'s GST service, and stop if the number was not found.' });
+  }
   if (pan && gst && !samePerson(pan.name, gst.legalName)) add('finance', 'pan-gst-name', 'The PAN card and GST certificate show different names', `The PAN card says ${pan.name || 'nothing I could read'}. The certificate says ${gst.legalName || 'nothing I could read'}.`);
   if (gst) {
     if (sameName(f.name, gst.legalName)) { /* same name: nothing to explain */ }
@@ -106,6 +118,7 @@ const bank: StageFn = (c, add) => {
   const f = c.form, b = good(c, 'bank')?.fields, acc = clean(f.account);
   if (!validAccount(acc)) add('vendor', 'account-format', 'The bank account number is not valid', 'It should have 9 to 18 digits.', { ask: 'your correct bank account number' });
   if (f.country === 'IN' && !validIfsc(f.ifsc)) add('vendor', 'ifsc-format', 'The IFSC is not valid', `"${f.ifsc}" is not in the right format.`, { ask: 'your correct IFSC' });
+  else if (f.country === 'IN' && !knownBank(f.ifsc)) add('vendor', 'ifsc-bank', 'No bank uses this IFSC', `"${f.ifsc}" starts with ${clean(f.ifsc).slice(0, 4)}, which is not a bank I know.`, { why: 'The first four letters of an IFSC are the bank. I check the bank, not the branch.', ask: 'your correct IFSC and a cancelled cheque that shows it' });
   if (b && clean(b.account) !== acc) add('vendor', 'account-form', 'The bank proof and the form disagree', `The bank proof ends in ${tail(b.account) || 'nothing I could read'}. The form ends in ${tail(acc)}.`, { ask: 'confirmation of your bank account, because the bank proof and the form do not match' });
   if (b?.ifsc && f.country === 'IN' && clean(b.ifsc) !== clean(f.ifsc)) add('vendor', 'ifsc-form', 'The bank proof and the form show different IFSCs', `The bank proof says ${b.ifsc}. The form says ${f.ifsc}.`, { ask: 'confirmation of your IFSC, because the bank proof and the form do not match' });
 
@@ -190,7 +203,7 @@ export function decide(findings: Finding[], human?: VendorCase['human'], form?: 
   }
   const used = findings.find((f) => f.ruleId);
   if (used) return { status: 'Approved', owner: null, reason: used.why || used.title, by: `Rule ${used.ruleId}`, draft: READY };
-  return { status: 'Approved', owner: null, reason: findings.some((f) => f.severity === 'note') ? 'Every check passed, with one harmless difference' : 'Every check passed', by: 'Rule 1', draft: READY };
+  return { status: 'Approved', owner: null, reason: findings.some((f) => f.severity === 'note' && f.id !== 'gst-unlisted') ? 'Every check passed, with one harmless difference' : findings.some((f) => f.id === 'gst-unlisted') ? 'Every check passed, but the GST register does not list it' : 'Every check passed', by: 'Rule 1', draft: READY };
 }
 
 export function evaluate(c: Context, human?: VendorCase['human']): { findings: Finding[]; decision: Decision } {

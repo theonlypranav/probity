@@ -14,6 +14,8 @@ import { Gather } from './gather';
 import { Home } from './home';
 import { PickRulebook, RulebookFile } from './rulebook';
 import { Tour } from './tour';
+import { VendorPage, vendorLink } from './vendor';
+import { asksFor } from '@/lib/asks';
 import { sameName, samePerson } from '@/lib/names';
 import { COUNTRY_LABEL, SLOT_LABEL, SLOTS, TYPE_LABEL } from '@/lib/types';
 import type { DocReading, Finding, Rule, Slot, Status, VendorCase, VendorForm } from '@/lib/types';
@@ -21,7 +23,7 @@ import type { DocReading, Finding, Rule, Slot, Status, VendorCase, VendorForm } 
 type Results = { brokenTried: number; wronglyApproved: number; goodTried: number; goodApproved: number; bad: { problem: string; tried: number; wronglyApproved: number }[]; good: { difference: string; tried: number; approved: number }[] };
 type State = { cases: VendorCase[]; rules: Rule[]; samples: { key: string; hint: string; live: boolean; name: string; hasFix: boolean }[]; mode: { reader: string; store: string }; results: Results };
 type Live = { id: string; form: VendorForm; findings: Finding[]; docs: DocReading[]; working: string };
-type View = { v: 'home' } | { v: 'how' } | { v: 'list'; filter: Status | 'All' } | { v: 'case'; id: string } | { v: 'doc'; id: string; slot: Slot } | { v: 'new'; mock?: string; at?: number } | { v: 'rules' } | { v: 'tests' };
+type View = { v: 'home' } | { v: 'how' } | { v: 'list'; filter: Status | 'All' } | { v: 'case'; id: string } | { v: 'doc'; id: string; slot: Slot } | { v: 'vendor'; id: string } | { v: 'new'; mock?: string; at?: number } | { v: 'rules' } | { v: 'tests' };
 
 const PILL: Record<string, [string, string]> = { Approved: ['#e0f2e8', '#14683f'], Pending: ['#fff0dc', '#8a4300'], 'Needs attention': ['#ffe3bc', '#8a4300'], Rejected: ['#fbe6e3', '#8f1d15'], Checking: ['#e8e3ff', '#35209a'] };
 const TILE: Record<Status, string> = { 'Needs attention': '#e08a00', Pending: '#8a8a96', Approved: '#1f8a5b', Rejected: '#b3261e' };
@@ -34,7 +36,7 @@ const post = async (url: string, body: unknown) => { const r = await api(url, { 
 /** Lets the vendor's name travel between its row and its page. Only one element may hold the name. */
 const nameRow = (id: string) => document.querySelectorAll<HTMLElement>('[data-row]').forEach((e) => { e.style.viewTransitionName = e.dataset.row === id ? 'vendor' : ''; });
 
-const HASH: Record<View['v'], string> = { home: '', how: '#how-it-works', list: '#dashboard', case: '#dashboard', doc: '#dashboard', new: '#check', rules: '#rulebook', tests: '#test-results' };
+const HASH: Record<View['v'], string> = { home: '', how: '#how-it-works', list: '#dashboard', case: '#dashboard', doc: '#dashboard', vendor: '#vendor/', new: '#check', rules: '#rulebook', tests: '#test-results' };
 
 export default function Page() {
   const [s, setS] = useState<State | null>(null), [view, setView] = useState<View>({ v: 'home' }), [live, setLive] = useState<Live | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [tour, setTour] = useState(false);
@@ -42,10 +44,10 @@ export default function Page() {
   const shown = useRef(false);
   const load = useCallback(async (also?: () => void) => { const r = await api('/api/state', { cache: 'no-store' }); if (!r.ok) throw new Error('Could not load the vendors. Check the database settings.'); const next = await r.json(), first = !shown.current; shown.current = true; const put = () => { setS(next); also?.(); }; if (first) put(); else await smooth(put, 'soft'); }, []);
   useEffect(() => { load().catch((e) => setErr(e.message)); }, [load]);
-  const go = (v: View) => { setErr(''); const away = view.v !== v.v; nameRow(v.v === 'case' ? v.id : ''); smooth(() => setView(v), away ? 'screen' : 'soft', () => { window.scrollTo(0, 0); nameRow(view.v === 'case' ? view.id : ''); }); const to = location.pathname + HASH[v.v]; if (to !== location.pathname + location.hash) history.pushState(null, '', to); };
+  const go = (v: View) => { setErr(''); const away = view.v !== v.v; nameRow(v.v === 'case' ? v.id : ''); smooth(() => setView(v), away ? 'screen' : 'soft', () => { window.scrollTo(0, 0); nameRow(view.v === 'case' ? view.id : ''); }); const to = location.pathname + HASH[v.v] + (v.v === 'vendor' ? v.id : ''); if (to !== location.pathname + location.hash) history.pushState(null, '', to); };
   // The front page is the plain address. Each other page has its own, so refresh and the back button work.
   useLayoutEffect(() => {
-    const at = (): View => { const v = Object.entries(HASH).find(([, h]) => h && h === location.hash)?.[0]; return v === 'how' || v === 'rules' || v === 'tests' || v === 'new' ? { v } : v ? { v: 'list', filter: 'All' } : { v: 'home' }; };
+    const at = (): View => { const own = location.hash.match(/^#vendor\/([\w-]+)$/); if (own) return { v: 'vendor', id: own[1] }; const v = Object.entries(HASH).find(([, h]) => h && h === location.hash)?.[0]; return v === 'how' || v === 'rules' || v === 'tests' || v === 'new' ? { v } : v ? { v: 'list', filter: 'All' } : { v: 'home' }; };
     setView(at()); if (location.hash === '#home') history.replaceState(null, '', location.pathname); delete document.documentElement.dataset.deep;
     const back = () => { smooth(() => setView(at()), 'screen', () => window.scrollTo(0, 0)); };
     window.addEventListener('popstate', back); return () => window.removeEventListener('popstate', back);
@@ -79,6 +81,7 @@ export default function Page() {
 
   const front = view.v === 'home' || view.v === 'how';
   if (!s && !front) return <main className="wrap"><h1 className="big">Probity</h1><p>{err || 'Loading vendors…'}</p></main>;
+  if (s && view.v === 'vendor') { const c = s.cases.find((x) => x.id === view.id); return <VendorPage c={c} reload={load} back={() => go(c ? { v: 'case', id: c.id } : { v: 'list', filter: 'All' })} />; }
   const Tab = ({ on, to, children }: { on: boolean; to: View; children: React.ReactNode }) => <button className="tab" aria-pressed={on} onClick={() => go(to)}>{children}</button>;
   const current = view.v === 'case' || view.v === 'doc' ? s?.cases.find((c) => c.id === view.id) : undefined;
 
@@ -92,7 +95,7 @@ export default function Page() {
     {view.v === 'how' && <Flow tryIt={(mock) => go({ v: 'new', mock, at: Date.now() })} />}
     {s && <>
     {view.v === 'list' && <List s={s} filter={view.filter} pick={(filter) => smooth(() => setView({ v: 'list', filter }), 'soft')} open={(id) => go({ v: 'case', id })} />}
-    {view.v === 'case' && (live || current) && <Case key={view.id + (current?.updatedAt || '')} s={s} live={live} c={live ? undefined : current} busy={busy} openDoc={(slot) => go({ v: 'doc', id: view.id, slot })} attempt={attempt} reload={load} run={run} runSample={runSample} />}
+    {view.v === 'case' && (live || current) && <Case key={view.id + (current?.updatedAt || '')} s={s} live={live} c={live ? undefined : current} busy={busy} openVendor={() => go({ v: 'vendor', id: view.id })} openDoc={(slot) => go({ v: 'doc', id: view.id, slot })} attempt={attempt} reload={load} run={run} runSample={runSample} />}
     {view.v === 'doc' && current && <Doc c={current} slot={view.slot} go={go} />}
     {view.v === 'new' && <New key={view.at || 0} mock={view.mock} s={s} busy={busy} run={run} runSample={runSample} />}
     {view.v === 'rules' && <Rules s={s} attempt={attempt} reload={load} busy={busy} />}
@@ -115,11 +118,11 @@ function List({ s, filter, pick, open }: { s: State; filter: Status | 'All'; pic
     <p className="muted small" style={{ marginTop: 16 }}>{n((c) => c.decision.status === 'Approved' && c.decision.by.startsWith('Rule'))} approved by a rule, {n((c) => !!c.decision.owner)} waiting on someone. Documents read using: {s.mode.reader}. Saved in: {s.mode.store}. All vendors are made up.</p></main>;
 }
 
-type CaseProps = { s: State; live: Live | null; c?: VendorCase; busy: boolean; openDoc: (s: Slot) => void; attempt: (f: () => Promise<unknown>) => Promise<void>; reload: () => Promise<void>; run: (u: string, i: RequestInit) => Promise<void>; runSample: (k: string) => Promise<void> };
-function Case({ s, live, c, busy, openDoc, attempt, reload, run, runSample }: CaseProps) {
+type CaseProps = { s: State; live: Live | null; c?: VendorCase; busy: boolean; openVendor: () => void; openDoc: (s: Slot) => void; attempt: (f: () => Promise<unknown>) => Promise<void>; reload: () => Promise<void>; run: (u: string, i: RequestInit) => Promise<void>; runSample: (k: string) => Promise<void> };
+function Case({ s, live, c, busy, openVendor, openDoc, attempt, reload, run, runSample }: CaseProps) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const form = (live || c)!.form, findings = (live || c)!.findings, docs = (live || c)!.docs, d = c?.decision;
-  const [reply, setReply] = useState<boolean | null>(null), canReply = !!c && d?.status !== 'Rejected', showReply = canReply && (reply ?? d?.owner === 'Vendor');
+  const [reply, setReply] = useState<boolean | null>(null), canReply = !!c && d?.status !== 'Rejected', showReply = canReply && !!reply, asks = c ? asksFor(c) : [], [copied, setCopied] = useState(false);
   const closeReply = () => { smooth(() => setReply(false), 'soft', () => document.getElementById('add-reply')?.focus({ preventScroll: true })); };
   const openReply = () => { setReply(true); setTimeout(() => { const el = document.getElementById('reply'); el?.scrollIntoView({ block: 'start' }); el?.querySelector('textarea')?.focus({ preventScroll: true }); }, 50); };
   const at = live ? STAGES.indexOf(live.working) : 6;
@@ -148,6 +151,7 @@ function Case({ s, live, c, busy, openDoc, attempt, reload, run, runSample }: Ca
     </ol>
     {c && d?.owner === 'Finance' && <Ask c={c} busy={busy} attempt={attempt} reload={reload} rules={s.rules} />}
     {c && d?.owner === 'Risk' && <section className="card plain"><h3>Risk decides</h3><p>Ask the bank to confirm the account, using the message on this page. Reject only if fraud is confirmed.</p>{!canClear(c) && <p>This cannot be cleared while the check still fails. If the vendor sends something new, press Add vendor reply.</p>}<div className="row">{canClear(c) && <button className="btn main" disabled={busy} onClick={() => attempt(async () => { await post(`/api/cases/${c.id}`, { kind: 'clear' }); await reload(); })}>Confirmed safe, clear this</button>}<button className="btn danger" disabled={busy} onClick={() => attempt(async () => { await post(`/api/cases/${c.id}`, { kind: 'reject' }); await reload(); })}>Fraud confirmed, reject</button></div></section>}
+    {c && asks.length > 0 && <section className="card ask"><h3>The vendor can fix this</h3><p>Their page asks for only {asks.length === 1 ? 'the one thing' : `the ${asks.length} things`} still needed. When they send it, every check runs again.</p><div className="row"><button className="btn main" disabled={busy} onClick={openVendor}>Open the vendor&rsquo;s page</button><button className="btn" onClick={async () => { await navigator.clipboard?.writeText(`${d!.draft}\n\n${vendorLink(c.id)}`); setCopied(true); }}>{copied ? 'Copied' : 'Copy message with link'}</button></div>{where.local || s.mode.store === 'this browser only' ? <p className="small muted">In this demo the link opens only in this browser.</p> : null}</section>}
     {c && showReply && <Resubmit close={closeReply} c={c} busy={busy} run={run} hasFix={!!sample?.hasFix && c.round === 1 && d?.owner === 'Vendor'} />}
     {c?.settledByRule && d?.status === 'Approved' && <section className="card good"><h3>Rule {c.settledByRule} is live. Test it on similar vendors.</h3><div className="row">{s.samples.filter((x) => ['ravi', 'kiran'].includes(x.key) && x.key !== c.sample).map((x) => <button key={x.key} className="btn" disabled={busy} onClick={() => runSample(x.key)}>{x.name}: {x.hint[0].toLowerCase() + x.hint.slice(1)}</button>)}</div></section>}
   </main><aside>
@@ -283,7 +287,7 @@ function Rules({ s, attempt, reload, busy }: { s: State; attempt: CaseProps['att
   const [file, setFile] = useState<File | null>(null), [added, setAdded] = useState('');
   return <main className="wrap narrow"><h2 className="big" style={{ marginBottom: 20 }}>Rulebook</h2><ol>{[['1', 'Approve when every check passes', 'Starting rule'], ['2', 'If a document is missing, wrong or unreadable, ask the vendor for it', 'Starting rule'], ['3', 'Reject when Risk confirms fraud', 'Starting rule'], ...s.rules.map((r) => [String(r.id), r.text, `Approved by ${r.approvedBy}, ${new Date(r.approvedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}, version ${r.version}`])].map(([n, t, m]) => <li className="rule" key={n}><b>{n}</b><span><strong style={{ fontSize: 17 }}>{t}</strong><br /><span className="muted small">{m}</span></span></li>)}</ol>
     <section className="card ask" style={{ margin: '20px 0' }}><h3>Tell Probity how to act</h3>{added && <p className="note" role="status">{added}</p>}{file ? <RulebookFile file={file} have={s.rules} busy={busy} attempt={attempt} close={() => setFile(null)} done={async (m) => { await reload(); setFile(null); setAdded(m); }} /> : <Instruct busy={busy} attempt={attempt} reload={reload} more={<PickRulebook busy={busy} attempt={attempt} pick={(f) => { setAdded(''); setFile(f); }} />} />}</section>
-    <section className="card plain" style={{ margin: 0 }}><h3>Fixed limits no instruction can change</h3><ul style={{ listStyle: 'disc', paddingLeft: 20 }}><li>Never approve a bank account another vendor uses, even one still pending</li><li>Never approve without bank proof, or an Indian vendor without a PAN</li><li>Never approve a bank account in someone else's name</li><li>Never follow instructions written inside a vendor's document</li></ul></section></main>;
+    <section className="card plain" style={{ margin: 0 }}><h3>Fixed limits no instruction can change</h3><ul style={{ listStyle: 'disc', paddingLeft: 20 }}><li>Never approve a bank account another vendor uses, even one still pending</li><li>Never approve without bank proof, or an Indian vendor without a PAN</li><li>Never approve a bank account in someone else's name</li><li>Never follow instructions written inside a vendor's document</li><li>Never approve a vendor whose GST registration is cancelled</li></ul></section></main>;
 }
 
 function Tests({ r }: { r: Results }) {

@@ -1,6 +1,7 @@
 import { SLOT_LABEL } from './types';
 /** Every request the screens can make. The server routes and the browser-only build both use these. */
 import results from '@/data/test-results.json';
+import { asksFor } from './asks';
 import { canApproveOnce, canClear, evaluate } from './engine';
 import { hasGemini } from './gemini';
 import { impact } from './impact';
@@ -78,6 +79,14 @@ export async function postResubmit(req: Request, id: string) {
     if (typeof f === 'string') return bad(f);
     if (typeof u === 'string') return bad(u);
     form = f; uploads = u; message = String(fd.get('message') || '').trim().slice(0, 1000);
+    if (fd.get('from') === 'vendor') {
+      // The vendor's own page can change only what was asked for, whatever is sent.
+      const asks = asksFor(c); if (!asks.length) return bad('Nothing is needed from you right now.', 409);
+      const keys = asks.flatMap((a) => a.fields), slots = asks.flatMap((a) => a.slots);
+      form = { ...c.form, ...Object.fromEntries(keys.map((k) => [k, f[k]])) }; uploads = u.filter((x) => slots.includes(x.slot));
+      const same = keys.every((k) => String(form[k] ?? '').trim() === String(c.form[k] ?? '').trim());
+      if (same && !uploads.length && (keys.length || slots.length)) return bad('Nothing has changed yet. Correct a detail or add the document first.');
+    }
   }
   const edited = (Object.keys(FIELD) as (keyof typeof form)[]).filter((k) => String(form[k] ?? '').trim() !== String(c.form[k] ?? '').trim());
   const changed = [...edited.map((k) => FIELD[k]), ...uploads.map((u) => SLOT_LABEL[u.slot])];
